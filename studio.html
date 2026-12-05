@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -15,8 +15,8 @@
   --void:#06070A; --deep:#0C0E13; --panel:#101218; --raise:#161922; --ink:#E9E4D8; --mute:#9A978F; --dim:#64625D;
   --line:rgba(233,228,216,.12); --line2:rgba(233,228,216,.24);
   --accent:#C8B37E; --ok:#8FC6A0; --bad:#E58C7F;
-  --serif:"Cormorant",Georgia,"Songti SC","STSong",serif;
-  --sans:"Jost","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Helvetica Neue",sans-serif;
+  --serif:"Cormorant",Georgia,"Times New Roman",serif;
+  --sans:"Jost","Futura","Avenir Next","Helvetica Neue",sans-serif;
   --ease:cubic-bezier(.22,.8,.18,1);
   color-scheme:dark;
 }
@@ -192,7 +192,7 @@ label.f>span{font-size:13px;color:var(--mute)}
 </style>
 </head>
 <body>
-<noscript><p style="padding:40px">Studio 需要开启 JavaScript。</p></noscript>
+<noscript><p style="padding:40px">The Studio needs JavaScript turned on.</p></noscript>
 <div id="app"></div>
 <!-- scripts/build.py fills in this block with the repository name -->
 <script id="studio-config" type="application/json">{}</script>
@@ -234,6 +234,7 @@ const b64=u8=>{let s='';for(let i=0;i<u8.length;i+=32768)s+=String.fromCharCode.
 const unb64=s=>Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0));
 const utf8b64=s=>b64(enc.encode(s));
 const b64utf8=s=>dec.decode(unb64(s));
+const plural=(n,a,b)=>n+' '+(n===1?a:b);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const rand=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>'abcdefghijkmnpqrstuvwxyz23456789'[b%32]).join('');
 let keySeq=0;const nk=()=>'k'+(++keySeq);
@@ -265,7 +266,7 @@ async function gh(method,path,body,auth){
   if(body)headers['Content-Type']='application/json';
   let res;
   try{res=await fetch('https://api.github.com'+path,{method,headers,body:body?JSON.stringify(body):undefined,cache:'no-store'});}
-  catch(e){throw new GhError(0,'连不上 GitHub,请检查网络后再试。');}
+  catch(e){throw new GhError(0,'Could not reach GitHub. Check your connection and try again.');}
   if(res.status===204)return null;
   let j=null;try{j=await res.json();}catch(e){}
   if(!res.ok)throw new GhError(res.status,(j&&j.message)||('HTTP '+res.status));
@@ -274,13 +275,13 @@ async function gh(method,path,body,auth){
 function explain(e){
   if(!(e instanceof GhError))return (e&&e.message)||String(e);
   if(e.status===0)return e.message;
-  if(e.status===401)return 'GitHub 令牌已失效或过期,需要重新设置 Studio。';
-  if(e.status===403&&/rate limit/i.test(e.message))return 'GitHub 请求次数暂时用完了,过几分钟再试。';
-  if(e.status===403)return '这个令牌没有写入仓库的权限。请确认令牌勾选了 Contents: Read and write。';
-  if(e.status===404)return '找不到仓库 '+CFG.repo+',或者令牌没有被授权访问它。';
-  if(e.status===409)return '仓库目前是空的,请先推送一次代码。';
-  if(e.status===422)return 'GitHub 拒绝了这次保存:'+e.message;
-  return 'GitHub 出错('+e.status+'):'+e.message;
+  if(e.status===401)return 'Your GitHub token has expired or been revoked. Set up the Studio again with a new token.';
+  if(e.status===403&&/rate limit/i.test(e.message))return 'GitHub’s request limit was reached. Try again in a few minutes.';
+  if(e.status===403)return 'This token can’t write to the repository. Make sure its Contents permission is set to Read and write.';
+  if(e.status===404)return 'Could not find the repository '+CFG.repo+', or the token isn’t allowed to access it.';
+  if(e.status===409)return 'The repository is empty. Push the site’s files to it first.';
+  if(e.status===422)return 'GitHub refused the change: '+e.message;
+  return 'GitHub error ('+e.status+'): '+e.message;
 }
 
 /* ================= crypto: password-protected key ================= */
@@ -327,61 +328,61 @@ async function boot(){
   if(!CFG.repo)return screenSetup(null);
   const t=sess.get();
   if(t){TOKEN=t;return enterStudio();}
-  loading('正在打开 Studio…');
+  loading('Opening the Studio…');
   let k;
-  try{k=await fetchKeyFile();}catch(e){return gate([h('h1',{},'Studio'),h('p',{class:'lead'},explain(e)),h('button',{class:'btn',onclick:boot},'重试')]);}
+  try{k=await fetchKeyFile();}catch(e){return gate([h('h1',{},'Studio'),h('p',{class:'lead'},explain(e)),h('button',{class:'btn',onclick:boot},'Try again')]);}
   if(!k)return screenSetup(null);
   screenUnlock(k);
 }
 
 function screenUnlock(k){
-  const pw=h('input',{type:'password',autocomplete:'current-password',placeholder:'Studio 密码','aria-label':'Studio 密码',required:true});
+  const pw=h('input',{type:'password',autocomplete:'current-password',placeholder:'Studio password','aria-label':'Studio password',required:true});
   const err=h('p',{class:'err',role:'alert'});
-  const go=h('button',{class:'btn gold',type:'submit'},'进入 Studio');
+  const go=h('button',{class:'btn gold',type:'submit'},'Enter the Studio');
   gate([
     h('h1',{},'Studio'),
-    h('p',{class:'lead'},'只有你能进来。输入密码后,就可以上传作品、整理系列。'),
+    h('p',{class:'lead'},'This is your private workspace. Enter your password to add artwork and organize your collections.'),
     h('form',{onsubmit:async e=>{
-      e.preventDefault();err.textContent='';go.disabled=true;go.textContent='正在验证…';
+      e.preventDefault();err.textContent='';go.disabled=true;go.textContent='Checking…';
       await sleep(30);
       const t=await openToken(k.file,pw.value);
-      if(!t){go.disabled=false;go.textContent='进入 Studio';err.textContent='密码不对,再试一次。';pw.select();return;}
+      if(!t){go.disabled=false;go.textContent='Enter the Studio';err.textContent='That password isn’t right. Try again.';pw.select();return;}
       TOKEN=t;sess.set(t);enterStudio();
     }},pw,err,go),
-    h('div',{class:'foot'},h('a',{href:'../'},'返回网站'),h('button',{onclick:()=>screenSetup(k)},'忘记密码或令牌过期'))
+    h('div',{class:'foot'},h('a',{href:'../'},'Back to the site'),h('button',{onclick:()=>screenSetup(k)},'Forgot password or token expired'))
   ]);
   pw.focus();
 }
 
 function screenSetup(existing){
-  const repo=h('input',{type:'text',value:CFG.repo||'',placeholder:'用户名/仓库名,例如 justin9189/ArtVerse',autocomplete:'off'});
+  const repo=h('input',{type:'text',value:CFG.repo||'',placeholder:'owner/repository, for example justin9189/ArtVerse',autocomplete:'off'});
   const tok=h('input',{type:'password',placeholder:'github_pat_…',autocomplete:'off',spellcheck:'false'});
-  const p1=h('input',{type:'password',autocomplete:'new-password',placeholder:'至少 10 个字符'});
-  const p2=h('input',{type:'password',autocomplete:'new-password',placeholder:'再输入一次'});
+  const p1=h('input',{type:'password',autocomplete:'new-password',placeholder:'At least 10 characters'});
+  const p2=h('input',{type:'password',autocomplete:'new-password',placeholder:'Type it again'});
   const err=h('p',{class:'err',role:'alert'});
-  const go=h('button',{class:'btn gold',type:'submit'},'完成设置');
+  const go=h('button',{class:'btn gold',type:'submit'},'Finish setup');
   gate([
-    h('h1',{},existing?'重新设置':'设置 Studio'),
-    h('p',{class:'lead'},existing?'用一个新的 GitHub 令牌和新密码替换旧的。旧密码会立即失效。':'只需要做一次。之后在任何设备上,输入密码就能管理作品。'),
+    h('h1',{},existing?'Set up again':'Set up the Studio'),
+    h('p',{class:'lead'},existing?'Replace the old token and password with new ones. The old password stops working right away.':'You only do this once. After that, your password opens the Studio on any device.'),
     h('ol',{class:'steps'},
-      h('li',{},h('div',{},h('b',{},'创建一个 GitHub 令牌'),
+      h('li',{},h('div',{},h('b',{},'Create a GitHub token'),
         h('ul',{},
-          h('li',{},'打开 ',h('a',{href:'https://github.com/settings/personal-access-tokens/new',target:'_blank',rel:'noopener'},'GitHub 令牌设置页'),'(需要已登录)'),
-          h('li',{},'Token name 填 ',h('code',{},'ArtVerse Studio'),',Expiration 选 1 年或 No expiration'),
-          h('li',{},'Repository access 选 ',h('b',{},'Only select repositories'),',然后选你的作品集仓库'),
-          h('li',{},'Permissions 里找到 ',h('b',{},'Contents'),',改成 ',h('b',{},'Read and write')),
-          h('li',{},'可选:把 ',h('b',{},'Actions'),' 设为 Read-only,Studio 就能显示网站更新进度'),
-          h('li',{},'点 Generate token,复制以 ',h('code',{},'github_pat_'),' 开头的那串字符')))),
-      h('li',{},h('div',{},h('b',{},'粘贴令牌,设一个 Studio 密码'),
-        h('ul',{},h('li',{},'令牌会用你的密码加密后存进仓库,没有密码的人拿到也用不了。'),h('li',{},'密码请用一句好记的长句子,别和其他网站重复。'))))),
+          h('li',{},'Open ',h('a',{href:'https://github.com/settings/personal-access-tokens/new',target:'_blank',rel:'noopener'},'GitHub’s new token page'),' (you need to be signed in)'),
+          h('li',{},'Token name: ',h('code',{},'ArtVerse Studio'),'. Expiration: 1 year or No expiration'),
+          h('li',{},'Repository access: ',h('b',{},'Only select repositories'),', then pick your portfolio repository'),
+          h('li',{},'Under Permissions, set ',h('b',{},'Contents'),' to ',h('b',{},'Read and write')),
+          h('li',{},'Optional: set ',h('b',{},'Actions'),' to Read-only so the Studio can show when the site has updated'),
+          h('li',{},'Select Generate token and copy the code that starts with ',h('code',{},'github_pat_'))))),
+      h('li',{},h('div',{},h('b',{},'Paste the token and choose a Studio password'),
+        h('ul',{},h('li',{},'The token is encrypted with your password before it is saved to the repository. Without the password it is useless.'),h('li',{},'Use a long phrase you can remember, and don’t reuse a password from another site.'))))),
     h('form',{onsubmit:async e=>{
       e.preventDefault();err.textContent='';
       const r=repo.value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\.git$/,'').replace(/\/$/,'');
-      if(!/^[\w.-]+\/[\w.-]+$/.test(r))return err.textContent='仓库名格式应为 用户名/仓库名。';
-      if(!/^(github_pat_|ghp_)\w{20,}$/.test(tok.value.trim()))return err.textContent='令牌看起来不对,应以 github_pat_ 开头。';
-      if(p1.value.length<10)return err.textContent='密码至少 10 个字符。';
-      if(p1.value!==p2.value)return err.textContent='两次输入的密码不一样。';
-      go.disabled=true;go.textContent='正在加密并保存…';
+      if(!/^[\w.-]+\/[\w.-]+$/.test(r))return err.textContent='The repository should look like owner/repository.';
+      if(!/^(github_pat_|ghp_)\w{20,}$/.test(tok.value.trim()))return err.textContent='That doesn’t look like a token. It should start with github_pat_.';
+      if(p1.value.length<10)return err.textContent='The password needs at least 10 characters.';
+      if(p1.value!==p2.value)return err.textContent='The two passwords don’t match.';
+      go.disabled=true;go.textContent='Encrypting and saving…';
       CFG.repo=r;try{localStorage.setItem('studio-repo',r);}catch(_){}
       TOKEN=tok.value.trim();
       try{
@@ -392,20 +393,20 @@ function screenSetup(existing){
         if(!sha){try{const cur=await gh('GET','/repos/'+r+'/contents/'+KEY_PATH+'?ref='+encodeURIComponent(CFG.branch));sha=cur.sha;}catch(_){}}
         await gh('PUT','/repos/'+r+'/contents/'+KEY_PATH,{message:'Studio: set up password-protected access',content:utf8b64(JSON.stringify(sealed,null,2)+'\n'),branch:CFG.branch,sha:sha||undefined});
         sess.set(TOKEN);
-        toast('设置完成。以后输入这个密码就能进入 Studio。');
+        toast('All set. Use this password to enter the Studio from now on.');
         enterStudio();
-      }catch(ex){TOKEN=null;go.disabled=false;go.textContent='完成设置';err.textContent=explain(ex);}
+      }catch(ex){TOKEN=null;go.disabled=false;go.textContent='Finish setup';err.textContent=explain(ex);}
     }},
-      CFG.repo?null:h('label',{class:'f'},h('span',{},'作品集仓库'),repo),
-      h('label',{class:'f'},h('span',{},'GitHub 令牌'),tok),
-      h('label',{class:'f'},h('span',{},'Studio 密码'),p1),
-      h('label',{class:'f'},h('span',{},'确认密码'),p2),
+      CFG.repo?null:h('label',{class:'f'},h('span',{},'Portfolio repository'),repo),
+      h('label',{class:'f'},h('span',{},'GitHub token'),tok),
+      h('label',{class:'f'},h('span',{},'Studio password'),p1),
+      h('label',{class:'f'},h('span',{},'Confirm password'),p2),
       err,go),
-    h('div',{class:'foot'},h('a',{href:'../'},'返回网站'),existing?h('button',{onclick:()=>screenUnlock(existing)},'我记得密码'):h('span'))
+    h('div',{class:'foot'},h('a',{href:'../'},'Back to the site'),existing?h('button',{onclick:()=>screenUnlock(existing)},'I remember my password'):h('span'))
   ],true);
 }
 function lock(){
-  if(dirty&&!confirm('还有未发布的修改,锁定后会丢失。确定锁定吗?'))return;
+  if(dirty&&!confirm('You have changes that aren’t published yet. Locking will discard them. Lock anyway?'))return;
   dirty=0;TOKEN=null;sess.clear();clearInterval(pollT);location.reload();
 }
 
@@ -436,12 +437,12 @@ async function loadRepo(){
   const head=ref.object.sha;
   const commit=await gh('GET','/repos/'+r+'/git/commits/'+head);
   const tree=await gh('GET','/repos/'+r+'/git/trees/'+commit.tree.sha+'?recursive=1');
-  if(tree.truncated)toast('仓库文件太多,部分作品可能没显示出来。',true,6000);
+  if(tree.truncated)toast('The repository has too many files to list, so some artwork may be missing here.',true,6000);
   const files=tree.tree.filter(e=>e.type==='blob');
   const byPath=new Map(files.map(e=>[e.path,e]));
   const readText=async p=>{const e=byPath.get(p);if(!e)return null;const j=await gh('GET','/repos/'+r+'/git/blobs/'+e.sha);return b64utf8(j.content);};
   const siteText=await readText('site.json');
-  let site={};try{site=siteText?JSON.parse(siteText):{};}catch(e){toast('site.json 格式有误,已用空白设置代替。',true,6000);}
+  let site={};try{site=siteText?JSON.parse(siteText):{};}catch(e){toast('site.json could not be read, so blank settings are shown.',true,6000);}
   const featured=new Set((site.featured||[]).map(p=>String(p).replace(/^\/?(art\/)?/,'')));
   const folders=new Map(),rootWorks=[];
   for(const e of files){
@@ -475,7 +476,7 @@ async function loadRepo(){
   for(const [folder,f] of folders){
     if(!f.files.length&&!f.info)continue;
     let infoText=f.info?await readText(f.info.path):null,info={};
-    try{info=infoText?JSON.parse(infoText):{};}catch(e){toast('art/'+folder+'/_info.json 格式有误,已忽略。',true,6000);infoText=null;}
+    try{info=infoText?JSON.parse(infoText):{};}catch(e){toast('art/'+folder+'/_info.json could not be read and was ignored.',true,6000);infoText=null;}
     const meta=info.works||{};
     const works=order(f.files.map(e=>mkWork(e,folder,meta[e.path.split('/').pop()]||{})),info.sequence);
     const m=PREFIX.exec(folder);
@@ -505,11 +506,11 @@ async function attachThumbs(state){
 
 /* ================= studio shell ================= */
 async function enterStudio(){
-  loading('正在读取你的作品…');
+  loading('Loading your artwork…');
   try{S=await loadRepo();}
   catch(e){
-    if(e instanceof GhError&&e.status===401){sess.clear();TOKEN=null;return gate([h('h1',{},'Studio'),h('p',{class:'lead'},explain(e)),h('button',{class:'btn gold',onclick:()=>screenSetup(null)},'重新设置')]);}
-    return gate([h('h1',{},'Studio'),h('p',{class:'lead'},explain(e)),h('div',{style:'display:flex;gap:8px'},h('button',{class:'btn gold',onclick:enterStudio},'重试'),h('button',{class:'btn ghost',onclick:lock},'锁定'))]);
+    if(e instanceof GhError&&e.status===401){sess.clear();TOKEN=null;return gate([h('h1',{},'Studio'),h('p',{class:'lead'},explain(e)),h('button',{class:'btn gold',onclick:()=>screenSetup(null)},'Set up again')]);}
+    return gate([h('h1',{},'Studio'),h('p',{class:'lead'},explain(e)),h('div',{style:'display:flex;gap:8px'},h('button',{class:'btn gold',onclick:enterStudio},'Try again'),h('button',{class:'btn ghost',onclick:lock},'Lock'))]);
   }
   dirty=0;
   if(!sel.key||!findCol(sel.key)){sel=S.cols.length?{type:'col',key:S.cols[0].key}:(S.unsorted.length?{type:'unsorted'}:{type:'col',key:null});}
@@ -522,14 +523,14 @@ function change(what){dirty++;if(what&&!S.log.includes(what))S.log.push(what);up
 let topStatus=null,pubBar=null;
 function render(){
   const scrollY=window.scrollY;
-  topStatus=h('a',{class:'status',href:'https://github.com/'+CFG.repo+'/actions',target:'_blank',rel:'noopener'},h('i'),h('span',{},'网站状态'));
-  pubBar=h('div',{class:'pub',role:'region','aria-label':'发布'});
+  topStatus=h('a',{class:'status',href:'https://github.com/'+CFG.repo+'/actions',target:'_blank',rel:'noopener'},h('i'),h('span',{},'Site status'));
+  pubBar=h('div',{class:'pub',role:'region','aria-label':'Publish'});
   app.replaceChildren(
     h('header',{class:'top'},
       h('div',{class:'brand'},h('b',{},'Studio'),h('span',{},S.site.name||'ArtVerse')),
       h('div',{class:'top-r'},topStatus,
-        h('a',{class:'btn ghost sm hide-sm',href:SITE_URL,target:'_blank',rel:'noopener'},'查看网站',icon(IC.ext,14)),
-        h('button',{class:'ic',title:'锁定 Studio','aria-label':'锁定 Studio',onclick:lock},icon(IC.lock)))),
+        h('a',{class:'btn ghost sm hide-sm',href:SITE_URL,target:'_blank',rel:'noopener'},'View site',icon(IC.ext,14)),
+        h('button',{class:'ic',title:'Lock the Studio','aria-label':'Lock the Studio',onclick:lock},icon(IC.lock)))),
     h('div',{class:'shell'},renderSide(),h('section',{class:'pane',id:'pane'},renderPane())),
     pubBar);
   updatePub();setStatus(lastStatus);
@@ -541,19 +542,19 @@ function renderSide(){
     const cov=coverOf(c);
     list.append(h('li',{class:'citem'+(sel.type==='col'&&sel.key===c.key?' sel':''),onclick:()=>{sel={type:'col',key:c.key};render();scrollTo(0,0);}},
       h('span',{class:'cv'},cov?thumbImg(cov):null),
-      h('span',{class:'nm'},c.name||'未命名系列',h('span',{class:'ct'},c.works.length+' 幅')),
+      h('span',{class:'nm'},c.name||'Untitled collection',h('span',{class:'ct'},plural(c.works.length,'work','works'))),
       h('span',{class:'mv'},
-        h('button',{'aria-label':'上移',disabled:i===0,onclick:e=>{e.stopPropagation();moveCol(i,-1);}},icon(IC.up,12)),
-        h('button',{'aria-label':'下移',disabled:i===S.cols.length-1,onclick:e=>{e.stopPropagation();moveCol(i,1);}},icon(IC.down,12)))));
+        h('button',{'aria-label':'Move up',disabled:i===0,onclick:e=>{e.stopPropagation();moveCol(i,-1);}},icon(IC.up,12)),
+        h('button',{'aria-label':'Move down',disabled:i===S.cols.length-1,onclick:e=>{e.stopPropagation();moveCol(i,1);}},icon(IC.down,12)))));
   });
   return h('aside',{class:'side'},
-    h('h4',{},'系列'),list,
-    h('button',{class:'btn ghost sm add',onclick:newCollection},icon(IC.plus,14),'新建系列'),
+    h('h4',{},'Collections'),list,
+    h('button',{class:'btn ghost sm add',onclick:newCollection},icon(IC.plus,14),'New collection'),
     h('div',{class:'sep'}),
-    S.unsorted.length?h('button',{class:'slink'+(sel.type==='unsorted'?' sel':''),onclick:()=>{sel={type:'unsorted'};render();}},icon(IC.box),'未分类 ('+S.unsorted.length+')'):null,
-    h('button',{class:'slink'+(sel.type==='site'?' sel':''),onclick:()=>{sel={type:'site'};render();}},icon(IC.gear),'网站信息'));
+    S.unsorted.length?h('button',{class:'slink'+(sel.type==='unsorted'?' sel':''),onclick:()=>{sel={type:'unsorted'};render();}},icon(IC.box),'Uncategorized ('+S.unsorted.length+')'):null,
+    h('button',{class:'slink'+(sel.type==='site'?' sel':''),onclick:()=>{sel={type:'site'};render();}},icon(IC.gear),'Site details'));
 }
-function moveCol(i,d){const j=i+d;if(j<0||j>=S.cols.length)return;[S.cols[i],S.cols[j]]=[S.cols[j],S.cols[i]];change('调整系列顺序');render();}
+function moveCol(i,d){const j=i+d;if(j<0||j>=S.cols.length)return;[S.cols[i],S.cols[j]]=[S.cols[j],S.cols[i]];change('reordered collections');render();}
 function coverOf(c){return c.works.find(w=>w.file===c.cover)||c.works[0]||null;}
 function thumbImg(w,full){
   if(w.kind==='video'||(w.blob&&/^video\//.test(w.blob.type))||(!w.blob&&VIDEO.includes(extOf(w.file)))){
@@ -568,7 +569,7 @@ function thumbImg(w,full){
     // Published copy first (fast), then the original in the repository.
     const chain=(full?[w.full,w.thumb,w.raw]:[w.thumb,w.raw]).filter(Boolean);
     let i=0;
-    img.onerror=()=>{i++;if(i<chain.length)img.src=chain[i];else{img.onerror=null;img.replaceWith(h('span',{class:'ph'},'预览会在网站更新后出现'));}};
+    img.onerror=()=>{i++;if(i<chain.length)img.src=chain[i];else{img.onerror=null;img.replaceWith(h('span',{class:'ph'},'Preview appears once the site updates'));}};
     if(chain.length)img.src=chain[0];
   }
   return img;
@@ -577,7 +578,7 @@ function renderPane(){
   if(sel.type==='site')return renderSettings();
   if(sel.type==='unsorted')return renderEditor(null);
   const c=findCol(sel.key);
-  if(!c)return h('div',{},h('h2',{class:'ph2'},'欢迎'),h('p',{class:'muted',style:'margin:10px 0 26px;max-width:52ch'},'先建一个系列,比如 “Characters” 或 “Space Dreams”,然后把作品放进去。'),h('button',{class:'btn gold',onclick:newCollection},icon(IC.plus,14),'新建第一个系列'));
+  if(!c)return h('div',{},h('h2',{class:'ph2'},'Welcome'),h('p',{class:'muted',style:'margin:10px 0 26px;max-width:52ch'},'Start with a collection, such as “Characters” or “Space Dreams”, then add your artwork to it.'),h('button',{class:'btn gold',onclick:newCollection},icon(IC.plus,14),'Create your first collection'));
   return renderEditor(c);
 }
 
@@ -586,36 +587,36 @@ function renderEditor(c){
   const works=c?c.works:S.unsorted;
   const head=c?h('div',{class:'ed-head'},
       h('div',{},
-        h('input',{class:'ed-name',value:c.name,placeholder:'系列名字','aria-label':'系列名字',maxlength:'80',
-          oninput:e=>{c.name=e.target.value;change('修改系列名');const n=document.querySelector('.citem.sel .nm');if(n&&n.firstChild)n.firstChild.textContent=c.name||'未命名系列';}}),
-        h('textarea',{class:'ed-desc',placeholder:'一两句话介绍这个系列(会显示在网站上,可不填)','aria-label':'系列介绍',rows:'2',oninput:e=>{c.desc=e.target.value;change('修改系列介绍');}},c.desc),
-        h('div',{class:'ed-meta'},h('span',{},works.length+' 幅作品'),c.slug?h('span',{},'文件夹 art/'+c.slug):h('span',{},'新系列,发布后创建'))),
-      h('button',{class:'btn danger sm',onclick:()=>deleteCollection(c)},'删除系列'))
-    :h('div',{class:'ed-head'},h('div',{},h('h2',{class:'ph2'},'未分类'),h('p',{class:'muted'},'直接放在 art 文件夹里的作品。点作品,在“所属系列”里把它们移到系列中。')));
+        h('input',{class:'ed-name',value:c.name,placeholder:'Collection name','aria-label':'Collection name',maxlength:'80',
+          oninput:e=>{c.name=e.target.value;change('renamed a collection');const n=document.querySelector('.citem.sel .nm');if(n&&n.firstChild)n.firstChild.textContent=c.name||'Untitled collection';}}),
+        h('textarea',{class:'ed-desc',placeholder:'A sentence or two about this collection (shown on the site, optional)','aria-label':'Collection description',rows:'2',oninput:e=>{c.desc=e.target.value;change('edited a collection description');}},c.desc),
+        h('div',{class:'ed-meta'},h('span',{},plural(works.length,'work','works')),c.slug?h('span',{},'Folder art/'+c.slug):h('span',{},'New, created when you publish'))),
+      h('button',{class:'btn danger sm',onclick:()=>deleteCollection(c)},'Delete collection'))
+    :h('div',{class:'ed-head'},h('div',{},h('h2',{class:'ph2'},'Uncategorized'),h('p',{class:'muted'},'Artwork placed directly in the art folder. Open a piece and choose a collection to move it.')));
   const input=h('input',{type:'file',multiple:true,accept:'image/*,video/mp4,video/webm',hidden:true,onchange:()=>{addFiles(c,input.files);input.value='';}});
-  const drop=h('label',{class:'drop'},input,h('b',{},'添加作品'),h('span',{},'点这里选图,或把文件拖进来。支持 JPG、PNG、HEIC、GIF 和 MP4 动画。大图会自动压缩到适合网页的尺寸,原图不受影响。'));
+  const drop=h('label',{class:'drop'},input,h('b',{},'Add artwork'),h('span',{},'Select images or drag them here. JPG, PNG, HEIC, GIF and MP4 animations work. Large images are resized for the web; your originals stay untouched.'));
   ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files')){e.preventDefault();drop.classList.add('over');}}));
   ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,()=>drop.classList.remove('over')));
   drop.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.files.length)addFiles(c,e.dataTransfer.files);});
   const grid=h('div',{class:'grid'});
   works.forEach((w,i)=>grid.append(card(c,w,i,works)));
-  return h('div',{},head,drop,works.length?grid:h('p',{class:'empty'},'这里还没有作品。'));
+  return h('div',{},head,drop,works.length?grid:h('p',{class:'empty'},'No artwork here yet.'));
 }
 let dragKey=null;
 function card(c,w,i,works){
   const isCover=c&&coverOf(c)===w&&(c.cover===w.file);
   const el=h('div',{class:'card',draggable:'true','data-k':w.key},
-    h('div',{class:'th',onclick:()=>openDetail(c,w),role:'button',tabindex:'0','aria-label':'编辑 '+w.title,onkeydown:e=>{if(e.key==='Enter')openDetail(c,w);}},
+    h('div',{class:'th',onclick:()=>openDetail(c,w),role:'button',tabindex:'0','aria-label':'Edit '+w.title,onkeydown:e=>{if(e.key==='Enter')openDetail(c,w);}},
       thumbImg(w),
-      h('div',{class:'badges'},w.blob?h('span',{class:'badge new'},'待发布'):null,isCover?h('span',{class:'badge'},'封面'):null,w.featured?h('span',{class:'badge'},'首页'):null)),
-    h('input',{class:'t',value:w.title,'aria-label':'作品名',maxlength:'120',oninput:e=>{w.title=e.target.value;change('修改作品名');}}),
+      h('div',{class:'badges'},w.blob?h('span',{class:'badge new'},'Not published'):null,isCover?h('span',{class:'badge'},'Cover'):null,w.featured?h('span',{class:'badge'},'Home'):null)),
+    h('input',{class:'t',value:w.title,'aria-label':'Title',maxlength:'120',oninput:e=>{w.title=e.target.value;change('edited titles');}}),
     h('div',{class:'acts'},
-      h('button',{class:'ic'+(w.featured?' on':''),title:'在首页的星盘里展示','aria-label':'在首页展示','aria-pressed':String(!!w.featured),onclick:()=>{w.featured=!w.featured;change('调整首页展示');render();}},icon(IC.star)),
-      c?h('button',{class:'ic'+(isCover?' on':''),title:'设为系列封面','aria-label':'设为系列封面',onclick:()=>{c.cover=w.file;change('更换系列封面');render();}},icon(IC.cover)):null,
+      h('button',{class:'ic'+(w.featured?' on':''),title:'Show on the home page dial','aria-label':'Show on the home page','aria-pressed':String(!!w.featured),onclick:()=>{w.featured=!w.featured;change('changed home page picks');render();}},icon(IC.star)),
+      c?h('button',{class:'ic'+(isCover?' on':''),title:'Use as collection cover','aria-label':'Use as collection cover',onclick:()=>{c.cover=w.file;change('changed a cover');render();}},icon(IC.cover)):null,
       h('span',{class:'sp'}),
-      h('button',{class:'ic',title:'往前移','aria-label':'往前移',disabled:i===0,onclick:()=>{[works[i-1],works[i]]=[works[i],works[i-1]];change('调整作品顺序');render();}},icon(IC.left)),
-      h('button',{class:'ic',title:'往后移','aria-label':'往后移',disabled:i===works.length-1,onclick:()=>{[works[i+1],works[i]]=[works[i],works[i+1]];change('调整作品顺序');render();}},icon(IC.right)),
-      h('button',{class:'ic',title:'删除','aria-label':'删除',onclick:()=>removeWork(c,w)},icon(IC.trash))));
+      h('button',{class:'ic',title:'Move earlier','aria-label':'Move earlier',disabled:i===0,onclick:()=>{[works[i-1],works[i]]=[works[i],works[i-1]];change('reordered artwork');render();}},icon(IC.left)),
+      h('button',{class:'ic',title:'Move later','aria-label':'Move later',disabled:i===works.length-1,onclick:()=>{[works[i+1],works[i]]=[works[i],works[i+1]];change('reordered artwork');render();}},icon(IC.right)),
+      h('button',{class:'ic',title:'Delete','aria-label':'Delete',onclick:()=>removeWork(c,w)},icon(IC.trash))));
   el.addEventListener('dragstart',e=>{dragKey=w.key;el.classList.add('dragging');e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',w.key);}catch(_){}});
   el.addEventListener('dragend',()=>{dragKey=null;el.classList.remove('dragging');document.querySelectorAll('.card.target').forEach(x=>x.classList.remove('target'));});
   el.addEventListener('dragover',e=>{if(!dragKey||dragKey===w.key)return;e.preventDefault();el.classList.add('target');});
@@ -624,36 +625,36 @@ function card(c,w,i,works){
     if(!dragKey)return;e.preventDefault();e.stopPropagation();
     const from=works.findIndex(x=>x.key===dragKey),to=works.indexOf(w);
     if(from<0||to<0||from===to)return;
-    const [m]=works.splice(from,1);works.splice(to,0,m);dragKey=null;change('调整作品顺序');render();
+    const [m]=works.splice(from,1);works.splice(to,0,m);dragKey=null;change('reordered artwork');render();
   });
   return el;
 }
 async function removeWork(c,w){
-  if(!(await ask('删除作品','确定删除「'+(w.title||'Untitled')+'」吗?发布后网站上就看不到了。','删除',true)))return;
+  if(!(await ask('Delete artwork','Delete “'+(w.title||'Untitled')+'”? It disappears from the site when you publish.','Delete',true)))return;
   const list=c?c.works:S.unsorted;list.splice(list.indexOf(w),1);
   if(c&&c.cover===w.file)c.cover=null;
-  change('删除作品');render();
+  change('deleted artwork');render();
 }
 function openDetail(c,w){
   const title=h('input',{value:w.title,maxlength:'120'});
-  const year=h('input',{value:w.year||'',placeholder:'例如 '+thisYear,inputmode:'numeric',maxlength:'9'});
-  const medium=h('input',{value:w.medium||'',placeholder:'不填则显示 '+(S.site.defaultMedium||'Procreate')});
-  const desc=h('textarea',{placeholder:'创作背景、想法,可不填',rows:'4'},w.desc||'');
-  const col=h('select',{},S.cols.map(x=>h('option',{value:x.key},x.name||'未命名系列')),h('option',{value:''},'未分类'));
+  const year=h('input',{value:w.year||'',placeholder:'For example '+thisYear,inputmode:'numeric',maxlength:'9'});
+  const medium=h('input',{value:w.medium||'',placeholder:'Leave blank for '+(S.site.defaultMedium||'Procreate')});
+  const desc=h('textarea',{placeholder:'The story behind the piece (optional)',rows:'4'},w.desc||'');
+  const col=h('select',{},S.cols.map(x=>h('option',{value:x.key},x.name||'Untitled collection')),h('option',{value:''},'Uncategorized'));
   col.value=c?c.key:'';
   const feat=h('input',{type:'checkbox',checked:w.featured});
   const cov=h('input',{type:'checkbox',checked:!!(c&&c.cover===w.file)});
-  const m=modal('作品信息',h('div',{class:'detail'},
+  const m=modal('Artwork details',h('div',{class:'detail'},
     h('div',{class:'pv'},thumbImg(w,true)),
     h('div',{},
-      h('label',{class:'f'},h('span',{},'作品名'),title),
-      h('div',{class:'row2',style:'grid-template-columns:1fr 1fr'},h('label',{class:'f'},h('span',{},'年份'),year),h('label',{class:'f'},h('span',{},'工具'),medium)),
-      h('label',{class:'f'},h('span',{},'说明'),desc),
-      h('label',{class:'f'},h('span',{},'所属系列'),col),
-      h('label',{class:'check'},feat,'在首页的星盘里展示'),
-      h('label',{class:'check'},cov,'设为所属系列的封面'))),
-    [h('button',{class:'btn danger sm',style:'margin-right:auto',onclick:()=>{m.close();removeWork(c,w);}},'删除作品'),
-     h('button',{class:'btn ghost',onclick:()=>m.close()},'取消'),
+      h('label',{class:'f'},h('span',{},'Title'),title),
+      h('div',{class:'row2',style:'grid-template-columns:1fr 1fr'},h('label',{class:'f'},h('span',{},'Year'),year),h('label',{class:'f'},h('span',{},'Medium'),medium)),
+      h('label',{class:'f'},h('span',{},'Description'),desc),
+      h('label',{class:'f'},h('span',{},'Collection'),col),
+      h('label',{class:'check'},feat,'Show on the home page dial'),
+      h('label',{class:'check'},cov,'Use as the collection cover'))),
+    [h('button',{class:'btn danger sm',style:'margin-right:auto',onclick:()=>{m.close();removeWork(c,w);}},'Delete artwork'),
+     h('button',{class:'btn ghost',onclick:()=>m.close()},'Cancel'),
      h('button',{class:'btn gold',onclick:()=>{
        w.title=title.value.trim()||'Untitled';w.year=year.value.trim();w.medium=medium.value.trim();w.desc=desc.value.trim();w.featured=feat.checked;
        const target=col.value?findCol(col.value):null;
@@ -661,66 +662,66 @@ function openDetail(c,w){
          const from=c?c.works:S.unsorted;from.splice(from.indexOf(w),1);
          if(c&&c.cover===w.file)c.cover=null;
          (target?target.works:S.unsorted).push(w);
-         change('移动作品');
+         change('moved artwork');
        }
        if(target&&cov.checked)target.cover=w.file;
        else if(target&&!cov.checked&&target.cover===w.file)target.cover=null;
-       change('修改作品信息');m.close();render();
-     }},'完成')],true);
+       change('edited artwork details');m.close();render();
+     }},'Done')],true);
   title.focus();
 }
 
 /* ---------- collections ---------- */
 function newCollection(){
-  const name=h('input',{placeholder:'例如 Characters',maxlength:'80'});
-  const desc=h('textarea',{placeholder:'一两句话介绍,可不填',rows:'3'});
-  const m=modal('新建系列',h('div',{},h('label',{class:'f'},h('span',{},'系列名字(网站上显示的名字,之后随时能改)'),name),h('label',{class:'f'},h('span',{},'介绍'),desc)),
-    [h('button',{class:'btn ghost',onclick:()=>m.close()},'取消'),
+  const name=h('input',{placeholder:'For example, Characters',maxlength:'80'});
+  const desc=h('textarea',{placeholder:'A sentence or two (optional)',rows:'3'});
+  const m=modal('New collection',h('div',{},h('label',{class:'f'},h('span',{},'Name (shown on the site; you can change it any time)'),name),h('label',{class:'f'},h('span',{},'Description'),desc)),
+    [h('button',{class:'btn ghost',onclick:()=>m.close()},'Cancel'),
      h('button',{class:'btn gold',onclick:()=>{
        const n=name.value.trim();if(!n){name.focus();return;}
        const c={key:nk(),slug:null,name:n,desc:desc.value.trim(),cover:null,info:{},infoText:null,works:[],otherPaths:[]};
-       S.cols.push(c);sel={type:'col',key:c.key};change('新建系列「'+n+'」');m.close();render();
-     }},'创建')]);
+       S.cols.push(c);sel={type:'col',key:c.key};change('added collection “'+n+'”');m.close();render();
+     }},'Create')]);
   name.focus();
   name.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();m.box.querySelector('.btn.gold').click();}});
 }
 async function deleteCollection(c){
   const n=c.works.length;
   const choice=await new Promise(res=>{
-    const m=modal('删除系列「'+(c.name||'未命名')+'」',h('p',{class:'muted'},n?'这个系列里有 '+n+' 幅作品。你可以把作品移到“未分类”,或者连作品一起删除。':'这个系列是空的。'),
-      [h('button',{class:'btn ghost',onclick:()=>{res(null);m.close();}},'取消'),
-       n?h('button',{class:'btn',onclick:()=>{res('keep');m.close();}},'作品移到未分类'):null,
-       h('button',{class:'btn danger',onclick:()=>{res('all');m.close();}},n?'连作品一起删除':'删除')],false,()=>res(null));
+    const m=modal('Delete “'+(c.name||'Untitled')+'”',h('p',{class:'muted'},n?'This collection holds '+plural(n,'work','works')+'. Move them to Uncategorized, or delete them along with the collection.':'This collection is empty.'),
+      [h('button',{class:'btn ghost',onclick:()=>{res(null);m.close();}},'Cancel'),
+       n?h('button',{class:'btn',onclick:()=>{res('keep');m.close();}},'Move artwork to Uncategorized'):null,
+       h('button',{class:'btn danger',onclick:()=>{res('all');m.close();}},n?'Delete everything':'Delete')],false,()=>res(null));
   });
   if(!choice)return;
   if(choice==='keep')S.unsorted.push(...c.works);
   S.cols.splice(S.cols.indexOf(c),1);
   if(c.slug)S.deleted.add(c.slug);
   sel=S.cols.length?{type:'col',key:S.cols[0].key}:{type:S.unsorted.length?'unsorted':'col',key:null};
-  change('删除系列「'+(c.name||'')+'」');render();
+  change('deleted collection “'+(c.name||'')+'”');render();
 }
 
 /* ---------- uploads (prepared in the browser, sent on publish) ---------- */
 const MAX_EDGE=3200,MAX_BYTES=45*1024*1024;
-function loadImage(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('浏览器读不了这张图'));im.src=u;});}
+function loadImage(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('This browser can’t open the image'));im.src=u;});}
 const toBlob=(cv,type,q)=>new Promise(r=>cv.toBlob(r,type,q));
-function videoSize(file){return new Promise((res,rej)=>{const v=document.createElement('video');v.preload='metadata';v.muted=true;v.onloadedmetadata=()=>res({w:v.videoWidth,h:v.videoHeight});v.onerror=()=>rej(new Error('浏览器读不了这个视频'));v.src=URL.createObjectURL(file);});}
+function videoSize(file){return new Promise((res,rej)=>{const v=document.createElement('video');v.preload='metadata';v.muted=true;v.onloadedmetadata=()=>res({w:v.videoWidth,h:v.videoHeight});v.onerror=()=>rej(new Error('This browser can’t open the video'));v.src=URL.createObjectURL(file);});}
 async function prepare(file){
   const ext=extOf(file.name);
-  if(file.type==='video/quicktime'||ext==='mov')throw new Error('MOV 不支持,请在 Procreate 里导出为 MP4');
+  if(file.type==='video/quicktime'||ext==='mov')throw new Error('MOV isn’t supported. Export as MP4 from Procreate instead');
   if(/^video\//.test(file.type)||VIDEO.includes(ext)){
-    if(file.size>MAX_BYTES)throw new Error('视频超过 45MB,请先压缩');
+    if(file.size>MAX_BYTES)throw new Error('The video is larger than 45 MB. Compress it first');
     await videoSize(file);
     return {blob:file,ext:ext==='webm'?'webm':'mp4'};
   }
   if(file.type==='image/gif'||ext==='gif'){
-    if(file.size>MAX_BYTES)throw new Error('GIF 超过 45MB');
+    if(file.size>MAX_BYTES)throw new Error('The GIF is larger than 45 MB');
     return {blob:file,ext:'gif'};
   }
   let src;
   try{src=await createImageBitmap(file,{imageOrientation:'from-image'});}catch(e){src=await loadImage(file);}
   const w0=src.width||src.naturalWidth,h0=src.height||src.naturalHeight;
-  if(!w0||!h0)throw new Error('读不出图片尺寸');
+  if(!w0||!h0)throw new Error('Could not read the image size');
   const k=Math.min(1,MAX_EDGE/Math.max(w0,h0)),w=Math.round(w0*k),hh=Math.round(h0*k);
   const cv=document.createElement('canvas');cv.width=w;cv.height=hh;
   const g=cv.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(src,0,0,w,hh);
@@ -732,8 +733,8 @@ async function prepare(file){
     if(alpha){blob=await toBlob(cv,'image/png');outExt='png';}
     else{blob=await toBlob(cv,'image/jpeg',.92);outExt='jpg';}
   }
-  if(!blob)throw new Error('图片处理失败');
-  if(blob.size>MAX_BYTES)throw new Error('处理后仍超过 45MB');
+  if(!blob)throw new Error('The image could not be processed');
+  if(blob.size>MAX_BYTES)throw new Error('Still larger than 45 MB after resizing');
   return {blob,ext:outExt};
 }
 function uniqueName(list,base,ext){
@@ -745,50 +746,50 @@ function uniqueName(list,base,ext){
 async function addFiles(c,files){
   files=[...files].filter(f=>f&&f.size);if(!files.length)return;
   const list=c?c.works:S.unsorted;
-  const prog=h('b'),label=h('p',{class:'muted'},'正在处理 0 / '+files.length);
-  const m=modal('正在准备作品',h('div',{},label,h('div',{class:'prog'},prog)),[],false,null,true);
+  const prog=h('b'),label=h('p',{class:'muted'},'Preparing 0 of '+files.length);
+  const m=modal('Preparing artwork',h('div',{},label,h('div',{class:'prog'},prog)),[],false,null,true);
   const failed=[];let ok=0;
   for(let i=0;i<files.length;i++){
     const f=files[i];
-    label.textContent='正在处理 '+(i+1)+' / '+files.length+':'+f.name;
+    label.textContent='Preparing '+(i+1)+' of '+files.length+': '+f.name;
     try{
       const p=await prepare(f);
       const title=titleFrom(f.name);
       const w={key:nk(),file:uniqueName(list,slugify(title==='Untitled'?'artwork':title)||'artwork',p.ext),origPath:null,sha:null,title,year:thisYear,desc:'',medium:'',featured:false,blob:p.blob,url:URL.createObjectURL(p.blob)};
       list.push(w);ok++;
-    }catch(e){failed.push(f.name+':'+((e&&e.message)||'无法读取'));}
+    }catch(e){failed.push(f.name+': '+((e&&e.message)||'could not be read'));}
     prog.style.width=((i+1)/files.length*100)+'%';
   }
   m.close();
-  if(ok){change('添加 '+ok+' 幅作品');render();}
-  if(failed.length)await ask('有 '+failed.length+' 个文件没加上',failed.join('\n'),'知道了',false,true);
-  else if(ok)toast('已添加 '+ok+' 幅。改好标题后,点下方的“发布到网站”。',false,5000);
+  if(ok){change('added '+plural(ok,'piece','pieces'));render();}
+  if(failed.length)await ask(plural(failed.length,'file','files')+' could not be added',failed.join('\n'),'OK',false,true);
+  else if(ok)toast('Added '+plural(ok,'piece','pieces')+'. Check the titles, then select Publish.',false,5000);
 }
 
 /* ================= site settings ================= */
-const ACCENTS=[['#C8B37E','香槟金'],['#E9E4D8','星光白'],['#A9B8D9','月光蓝'],['#D9A2A0','玫瑰灰'],['#9CC5B4','极光绿']];
+const ACCENTS=[['#C8B37E','Champagne'],['#E9E4D8','Starlight'],['#A9B8D9','Moonlight'],['#D9A2A0','Rose'],['#9CC5B4','Aurora']];
 function renderSettings(){
   const s=S.site;
-  const bind=(key,el)=>{el.addEventListener('input',()=>{s[key]=el.value;change('修改网站信息');});return el;};
+  const bind=(key,el)=>{el.addEventListener('input',()=>{s[key]=el.value;change('edited site details');});return el;};
   const links=(s.links||[]).filter(l=>l&&(l.url||l.label)).slice(0,4);
   while(links.length<3)links.push({label:'',url:''});
   s.links=links;
   const linkRows=links.map((l,i)=>h('div',{class:'row2'},
-    h('input',{value:l.label||'',placeholder:['Instagram','小红书','Behance'][i]||'名称','aria-label':'链接名称',oninput:e=>{l.label=e.target.value;change('修改网站信息');}}),
-    h('input',{value:l.url||'',placeholder:'链接地址','aria-label':'链接地址',oninput:e=>{l.url=e.target.value;change('修改网站信息');}})));
+    h('input',{value:l.label||'',placeholder:['Instagram','Behance','ArtStation'][i]||'Label','aria-label':'Link label',oninput:e=>{l.label=e.target.value;change('edited site details');}}),
+    h('input',{value:l.url||'',placeholder:'Link address','aria-label':'Link address',oninput:e=>{l.url=e.target.value;change('edited site details');}})));
   const sw=h('div',{class:'swatches'});
-  const drawSw=()=>sw.replaceChildren(...ACCENTS.map(([c,n])=>h('button',{class:'sw'+((s.accent||'#C8B37E').toLowerCase()===c.toLowerCase()?' on':''),style:'background:'+c,title:n,'aria-label':'主题色 '+n,onclick:()=>{s.accent=c;change('修改主题色');drawSw();}})));
+  const drawSw=()=>sw.replaceChildren(...ACCENTS.map(([c,n])=>h('button',{class:'sw'+((s.accent||'#C8B37E').toLowerCase()===c.toLowerCase()?' on':''),style:'background:'+c,title:n,'aria-label':'Accent color '+n,onclick:()=>{s.accent=c;change('changed the accent color');drawSw();}})));
   drawSw();
   return h('div',{class:'set'},
-    h('h2',{},'网站信息'),h('p',{class:'lead'},'这些内容显示在网站首页和 About 区。'),
-    h('label',{class:'f'},h('span',{},'网站名字(最后一个词会放大显示)'),bind('name',h('input',{value:s.name||'',maxlength:'60'}))),
-    h('label',{class:'f'},h('span',{},'首页一句话'),bind('tagline',h('textarea',{rows:'2'},s.tagline||''))),
-    h('label',{class:'f'},h('span',{},'关于我'),bind('bio',h('textarea',{rows:'5'},s.bio||''))),
-    h('label',{class:'f'},h('span',{},'联系邮箱'),bind('email',h('input',{type:'email',value:s.email||'',placeholder:'留空则不显示'}))),
-    h('div',{class:'f'},h('span',{class:'muted',style:'font-size:13px;display:block;margin-bottom:7px'},'社交账号'),linkRows),
-    h('p',{class:'hint'},'链接地址留空的不会显示。'),
-    h('label',{class:'f'},h('span',{},'搜索引擎和分享时显示的简介'),bind('description',h('input',{value:s.description||'',maxlength:'160'}))),
-    h('div',{class:'f'},h('span',{class:'muted',style:'font-size:13px;display:block;margin-bottom:10px'},'点缀色'),sw));
+    h('h2',{},'Site details'),h('p',{class:'lead'},'These appear on the home page and in the About section.'),
+    h('label',{class:'f'},h('span',{},'Site name (the last word is shown large)'),bind('name',h('input',{value:s.name||'',maxlength:'60'}))),
+    h('label',{class:'f'},h('span',{},'Tagline'),bind('tagline',h('textarea',{rows:'2'},s.tagline||''))),
+    h('label',{class:'f'},h('span',{},'About you'),bind('bio',h('textarea',{rows:'5'},s.bio||''))),
+    h('label',{class:'f'},h('span',{},'Contact email'),bind('email',h('input',{type:'email',value:s.email||'',placeholder:'Leave blank to hide'}))),
+    h('div',{class:'f'},h('span',{class:'muted',style:'font-size:13px;display:block;margin-bottom:7px'},'Links'),linkRows),
+    h('p',{class:'hint'},'Links without an address are hidden.'),
+    h('label',{class:'f'},h('span',{},'Description for search engines and link previews'),bind('description',h('input',{value:s.description||'',maxlength:'160'}))),
+    h('div',{class:'f'},h('span',{class:'muted',style:'font-size:13px;display:block;margin-bottom:10px'},'Accent color'),sw));
 }
 
 /* ================= publish ================= */
@@ -796,12 +797,12 @@ function updatePub(){
   if(!pubBar)return;
   pubBar.classList.toggle('show',dirty>0);
   pubBar.replaceChildren(
-    h('span',{},dirty?'有未发布的修改':''),
-    h('button',{class:'btn ghost sm',onclick:discard},'放弃修改'),
-    h('button',{class:'btn gold',onclick:publish},'发布到网站'));
+    h('span',{},dirty?'You have unpublished changes':''),
+    h('button',{class:'btn ghost sm',onclick:discard},'Discard'),
+    h('button',{class:'btn gold',onclick:publish},'Publish'));
 }
 async function discard(){
-  if(!(await ask('放弃修改','这次所有还没发布的修改都会被撤销。','放弃修改',true)))return;
+  if(!(await ask('Discard changes','All changes you haven’t published will be undone.','Discard changes',true)))return;
   enterStudio();
 }
 function infoFor(c,slugFolder){
@@ -879,12 +880,12 @@ function planTree(){
 }
 async function publish(){
   const empty=S.cols.find(c=>!c.name.trim());
-  if(empty){sel={type:'col',key:empty.key};render();toast('有一个系列还没有名字。',true);return;}
+  if(empty){sel={type:'col',key:empty.key};render();toast('One of your collections needs a name.',true);return;}
   let plan;
-  try{plan=planTree();}catch(e){toast('整理修改时出错:'+e.message,true,6000);return;}
-  if(!plan.entries.length&&!plan.uploads.length){dirty=0;S.log=[];updatePub();toast('没有需要发布的修改。');return;}
-  const prog=h('b'),label=h('p',{class:'muted'},'准备中…');
-  const m=modal('正在发布',h('div',{},label,h('div',{class:'prog'},prog),h('p',{class:'hint',style:'margin:0'},'发布过程中请不要关闭这个页面。')),[],false,null,true);
+  try{plan=planTree();}catch(e){toast('Something went wrong preparing your changes: '+e.message,true,6000);return;}
+  if(!plan.entries.length&&!plan.uploads.length){dirty=0;S.log=[];updatePub();toast('There’s nothing new to publish.');return;}
+  const prog=h('b'),label=h('p',{class:'muted'},'Getting ready…');
+  const m=modal('Publishing',h('div',{},label,h('div',{class:'prog'},prog),h('p',{class:'hint',style:'margin:0'},'Keep this page open until publishing finishes.')),[],false,null,true);
   const total=plan.uploads.length+3;let done=0;
   const tick=msg=>{done++;label.textContent=msg;prog.style.width=Math.min(100,done/total*100)+'%';};
   try{
@@ -897,14 +898,14 @@ async function publish(){
         const j=await gh('POST','/repos/'+r+'/git/blobs',{content,encoding:'base64'});
         plan.entries.push({path:u.path,mode:'100644',type:'blob',sha:j.sha});
         previews.set(u.path,u.w.url);
-        tick('正在上传作品 '+(++ui)+' / '+plan.uploads.length);
+        tick('Uploading artwork '+(++ui)+' of '+plan.uploads.length);
       }
     };
     await Promise.all([worker(),worker(),worker()]);
     const msg=commitMessage();
     let head=S.head,base=S.treeSha,newSha=null;
     for(let attempt=0;attempt<2&&!newSha;attempt++){
-      tick('正在保存修改…');
+      tick('Saving changes…');
       const tree=await gh('POST','/repos/'+r+'/git/trees',{base_tree:base,tree:plan.entries});
       const commit=await gh('POST','/repos/'+r+'/git/commits',{message:msg,tree:tree.sha,parents:[head]});
       try{
@@ -917,24 +918,24 @@ async function publish(){
         head=ref.object.sha;base=(await gh('GET','/repos/'+r+'/git/commits/'+head)).tree.sha;
       }
     }
-    tick('已保存');
+    tick('Saved');
     m.close();
     dirty=0;
-    toast('已发布。网站大约 1–2 分钟后更新。',false,6000);
+    toast('Published. The site updates in about 1–2 minutes.',false,6000);
     watchDeploy(newSha);
     await enterStudio();
   }catch(e){
     m.close();
-    await ask('发布没有完成',explain(e)+'\n\n你的修改还在,可以稍后再点“发布到网站”。','知道了',false,true);
+    await ask('Publishing didn’t finish',explain(e)+'\n\nYour changes are still here. Select Publish again when you’re ready.','OK',false,true);
   }
 }
 function commitMessage(){
   const items=S.log.slice(0,6);
-  return 'Studio: '+(items.length?items.join(','):'更新作品集')+(S.log.length>6?' 等':'');
+  return 'Studio: '+(items.length?items.join(', '):'updated the portfolio')+(S.log.length>6?', and more':'');
 }
 
 /* ---------- deploy status ---------- */
-let lastStatus={cls:'',text:'网站状态'},pollT=0,watching=false;
+let lastStatus={cls:'',text:'Site status'},pollT=0,watching=false;
 function setStatus(st){
   lastStatus=st;
   if(!topStatus)return;
@@ -943,33 +944,33 @@ function setStatus(st){
   if(st.href)topStatus.href=st.href;
 }
 function readRun(run){
-  if(!run)return {cls:'',text:'等待更新'};
-  if(run.status!=='completed')return {cls:'busy',text:'网站更新中',href:run.html_url};
-  if(run.conclusion==='success')return {cls:'ok',text:'网站已是最新',href:SITE_URL};
-  return {cls:'bad',text:'网站更新失败',href:run.html_url};
+  if(!run)return {cls:'',text:'Waiting to update'};
+  if(run.status!=='completed')return {cls:'busy',text:'Site updating',href:run.html_url};
+  if(run.conclusion==='success')return {cls:'ok',text:'Site is up to date',href:SITE_URL};
+  return {cls:'bad',text:'Site update failed',href:run.html_url};
 }
 async function checkDeploy(){
   try{
     const j=await gh('GET','/repos/'+CFG.repo+'/actions/runs?branch='+encodeURIComponent(CFG.branch)+'&per_page=1');
     const st=readRun(j.workflow_runs&&j.workflow_runs[0]);setStatus(st);
     if(st.cls==='busy')watchDeploy(null);
-  }catch(e){setStatus({cls:'',text:'网站状态'});}
+  }catch(e){setStatus({cls:'',text:'Site status'});}
 }
 function watchDeploy(sha){
   clearInterval(pollT);
   const started=Date.now();
   watching=true;
   const stop=()=>{clearInterval(pollT);watching=false;};
-  setStatus({cls:'busy',text:'网站更新中'});
+  setStatus({cls:'busy',text:'Site updating'});
   pollT=setInterval(async()=>{
-    if(Date.now()-started>8*60*1000){stop();setStatus({cls:'',text:'已提交,稍后更新'});return;}
+    if(Date.now()-started>8*60*1000){stop();setStatus({cls:'',text:'Saved; site updates soon'});return;}
     try{
       const j=await gh('GET','/repos/'+CFG.repo+'/actions/runs?'+(sha?'head_sha='+sha:'branch='+encodeURIComponent(CFG.branch))+'&per_page=1');
       const run=j.workflow_runs&&j.workflow_runs[0];
       if(!run)return;
       const st=readRun(run);setStatus(st);
-      if(st.cls!=='busy'){stop();if(st.cls==='ok')toast('网站已更新。');else toast('网站更新失败,点右上角状态查看原因。',true,7000);}
-    }catch(e){stop();setStatus({cls:'',text:'已提交,稍后更新'});}
+      if(st.cls!=='busy'){stop();if(st.cls==='ok')toast('The site has updated.');else toast('The site update failed. Select the status at the top to see why.',true,7000);}
+    }catch(e){stop();setStatus({cls:'',text:'Saved; site updates soon'});}
   },8000);
 }
 
@@ -978,7 +979,7 @@ function modal(title,body,actions,wide,onclose,sticky){
   let closed=false;
   const scrim=h('div',{class:'scrim',onclick:e=>{if(e.target===scrim&&!sticky)close();}});
   const box=h('div',{class:'modal'+(wide?' wide':''),role:'dialog','aria-modal':'true','aria-label':title},
-    h('div',{class:'m-h'},h('h3',{},title),sticky?null:h('button',{class:'ic','aria-label':'关闭',onclick:()=>close()},icon(IC.x))),
+    h('div',{class:'m-h'},h('h3',{},title),sticky?null:h('button',{class:'ic','aria-label':'Close',onclick:()=>close()},icon(IC.x))),
     body,(actions&&actions.length)?h('div',{class:'m-a'},actions):null);
   function close(){if(closed)return;closed=true;scrim.remove();document.removeEventListener('keydown',esc);if(onclose)onclose();}
   function esc(e){if(e.key==='Escape'&&!sticky)close();}
@@ -989,7 +990,7 @@ function modal(title,body,actions,wide,onclose,sticky){
 function ask(title,msg,ok,danger,info){
   return new Promise(res=>{
     const m=modal(title,h('p',{class:'muted',style:'white-space:pre-line'},msg),
-      [info?null:h('button',{class:'btn ghost',onclick:()=>{m.close();res(false);}},'取消'),
+      [info?null:h('button',{class:'btn ghost',onclick:()=>{m.close();res(false);}},'Cancel'),
        h('button',{class:'btn '+(danger?'danger':'gold'),onclick:()=>{res(true);m.close();}},ok)],false,()=>res(false));
   });
 }

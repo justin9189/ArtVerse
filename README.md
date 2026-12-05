@@ -1,6 +1,6 @@
 # Justin’s ArtVerse
 
-宇宙主题的插画作品集,用 GitHub Pages 免费托管。
+宇宙主题的插画作品集,用 GitHub Pages 免费托管。网站和 Studio 都是英文界面,这份说明用中文写给自己看。
 
 - **网站**:`https://justin9189.github.io/ArtVerse/`
 - **Studio(只有你能进的后台)**:`https://justin9189.github.io/ArtVerse/studio/`,网站页脚右下角也有一个不起眼的 “Studio” 入口
@@ -10,16 +10,16 @@
 ## 一、第一次设置 Studio(只做一次)
 
 1. 把这次的修改 push 到 GitHub,等 Actions 出现绿色对勾。
-2. 打开 `https://justin9189.github.io/ArtVerse/studio/`,会看到「设置 Studio」页面。
+2. 打开 `https://justin9189.github.io/ArtVerse/studio/`,会看到 **Set up the Studio** 页面。
 3. 按页面上的步骤去 GitHub 创建一个令牌(token):
    - 打开 <https://github.com/settings/personal-access-tokens/new>
    - **Token name**:`ArtVerse Studio`
-   - **Expiration**:1 年或 No expiration(过期后在 Studio 点「忘记密码或令牌过期」重新设置即可)
+   - **Expiration**:1 年或 No expiration(过期后在 Studio 解锁页点 **Forgot password or token expired** 重新设置即可)
    - **Repository access**:选 **Only select repositories** → 选 `ArtVerse`
    - **Permissions → Contents**:改成 **Read and write**
    - (可选)**Permissions → Actions**:Read-only,Studio 右上角就能显示网站更新进度
    - 点 **Generate token**,复制 `github_pat_` 开头的那串字符
-4. 回到 Studio,粘贴令牌,设一个密码(至少 10 个字符,建议用一句长句子),点「完成设置」。
+4. 回到 Studio,粘贴令牌,设一个密码(至少 10 个字符,建议用一句长句子),点 **Finish setup**。
 
 之后在任何设备上(电脑、iPad、手机)打开 Studio,输入密码就能管理作品。
 
@@ -31,18 +31,18 @@
 
 | 想做的事 | 怎么做 |
 |---|---|
-| 新建系列 | 左侧「新建系列」,输入名字 |
+| 新建系列 | 左侧 **New collection**,输入名字 |
 | 改系列名字或介绍 | 点进系列,直接在大标题和介绍上修改 |
 | 调整系列顺序 | 鼠标移到左侧系列上,点上下箭头 |
-| 上传作品 | 点进系列,点「添加作品」或把图片拖进去,可以一次选很多张 |
+| 上传作品 | 点进系列,点 **Add artwork** 或把图片拖进去,可以一次选很多张 |
 | 改作品名 | 直接改作品下方的标题 |
-| 改年份、说明,或移到别的系列 | 点作品图片,打开「作品信息」 |
+| 改年份、说明,或移到别的系列 | 点作品图片,打开 **Artwork details** |
 | 调整作品顺序 | 拖动作品卡片,或点 ‹ › 按钮 |
 | 系列封面 | 点作品下方的 ◎ |
 | 首页星盘里轮播的作品 | 点作品下方的 ☆(不选的话,自动用最新的 6 幅) |
-| 网站名字、自我介绍、联系方式 | 左侧「网站信息」 |
+| 网站名字、自我介绍、联系方式 | 左侧 **Site details** |
 
-改完后点底部的 **「发布到网站」**,大约 1–2 分钟后网站自动更新。一次可以改很多地方,最后统一发布。
+改完后点底部的 **Publish**,大约 1–2 分钟后网站自动更新。一次可以改很多地方,最后统一发布。
 
 **关于图片**:Procreate 导出的大图会在浏览器里先压缩成最长边 3200px 再上传,画质足够网页展示,也不会把仓库撑太大。原图留在你的 iPad 里。支持 JPG、PNG、HEIC、GIF,以及 MP4 动画(45MB 以内)。
 
@@ -70,7 +70,7 @@
 
 ## 五、出问题了?
 
-- **Studio 提示令牌失效**:令牌过期或被删了。在解锁页点「忘记密码或令牌过期」,用新令牌重新设置。
+- **Studio 提示令牌失效**:令牌过期或被删了。在解锁页点 **Forgot password or token expired**,用新令牌重新设置。
 - **忘记 Studio 密码**:同上,重新设置就行,作品不受影响。
 - **网站没更新**:看仓库的 Actions 页面,点开红叉的那次运行,看 `python scripts/build.py` 这一步的报错。
 - **本地预览**:`pip install -r requirements.txt && python scripts/build.py`,然后用 `python -m http.server -d _site` 打开 `http://localhost:8000`。

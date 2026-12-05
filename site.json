@@ -5,10 +5,12 @@
   "description": "Illustrations by Justin, drawn in Procreate.",
   "email": "",
   "links": [
-    { "label": "Instagram", "url": "" },
-    { "label": "", "url": "" }
+    {
+      "label": "Instagram",
+      "url": ""
+    }
   ],
-  "accent": "#A78BFA",
+  "accent": "#C8B37E",
   "defaultMedium": "Procreate",
   "featured": []
 }

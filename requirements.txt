@@ -1,2 +1,2 @@
-pillow>=10.3,<12
-pillow-heif>=0.16,<2
+pillow>=10.3
+pillow-heif>=0.16

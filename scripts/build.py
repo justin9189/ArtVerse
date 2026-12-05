@@ -2,16 +2,21 @@
 """Build Justin's ArtVerse into _site/ for GitHub Pages.
 
 Reads:
-  site.json                 site name, tagline, bio, links, accent colour
+  site.json                 site name, tagline, bio, links, accent colour, featured works
+  art/<Collection>/         every folder is one collection
+  art/<Collection>/_info.json
+                            optional: display name, description, cover, order,
+                            sequence (display order of files) and per-work titles
   art/                      images placed directly here are "uncategorized"
-  art/<Series name>/        every folder is one series (one planet)
-  art/<Series>/_info.json   optional: series description, cover, order, per-work titles
+  studio.html               the password-protected Studio page
+  studio-key.json           the Studio's encrypted access key (created by the Studio)
 
-Writes _site/ with index.html and web-sized images in _site/img/.
+Writes _site/ with index.html, studio/ and web-sized images in _site/img/.
 """
 import datetime
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -37,9 +42,9 @@ GIF = {".gif"}
 VIDEO = {".mp4", ".webm"}
 SUPPORTED = PICTURE | GIF | VIDEO
 FULL_SIZE = 2400   # longest edge of the image shown in the viewer
-THUMB_SIZE = 900   # longest edge of the image shown in the grid
+THUMB_SIZE = 1000  # longest edge of the image shown in the grid
 PREFIX = re.compile(r"^(\d+)[\s._-]+")
-CAMERA = re.compile(r"^(img|image|dsc|photo|screenshot|untitled|artwork|procreate)?[\s_-]*\d*$", re.I)
+CAMERA = re.compile(r"^(img|image|dsc|photo|screenshot|untitled|artwork|procreate|untitled artwork)?[\s_-]*\d*$", re.I)
 
 warnings = []
 
@@ -64,7 +69,8 @@ def load_json(path):
     if not path.exists():
         return {}
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
     except Exception as e:
         warn(f"{path.relative_to(ROOT)} is not valid JSON and was ignored ({e})")
         return {}
@@ -74,14 +80,14 @@ def added_date(path):
     """Date the file was first committed, falling back to its modified time."""
     try:
         out = subprocess.run(
-            ["git", "log", "--diff-filter=A", "--follow", "--format=%cs", "--", str(path.relative_to(ROOT))],
+            ["git", "log", "--diff-filter=A", "--follow", "--format=%cI", "--", str(path.relative_to(ROOT))],
             cwd=ROOT, capture_output=True, text=True, timeout=30,
         ).stdout.split()
         if out:
             return out[-1]
     except Exception:
         pass
-    return datetime.date.fromtimestamp(path.stat().st_mtime).isoformat()
+    return datetime.datetime.fromtimestamp(path.stat().st_mtime, datetime.timezone.utc).isoformat()
 
 
 def title_from(stem):
@@ -110,7 +116,7 @@ def process(f, meta, series_id, medium):
         "title": str(meta.get("title") or title),
         "series": series_id or "",
         "year": str(meta.get("year") or date[:4]),
-        "medium": str(meta.get("medium", medium)),
+        "medium": str(meta.get("medium") or medium),
         "desc": str(meta.get("description", "")),
         "_num": num, "_date": date, "_file": f.name,
     }
@@ -128,8 +134,8 @@ def process(f, meta, series_id, medium):
                 im = ImageOps.exif_transpose(im)
                 alpha = im.mode in ("RGBA", "LA") or (im.mode == "P" and "transparency" in im.info)
                 im = im.convert("RGBA" if alpha else "RGB")
-                work["w"], work["h"] = save_webp(im, FULL_SIZE, IMG / f"{wid}.webp", 86)
-                save_webp(im, THUMB_SIZE, IMG / f"{wid}-t.webp", 80)
+                work["w"], work["h"] = save_webp(im, FULL_SIZE, IMG / f"{wid}.webp", 88)
+                save_webp(im, THUMB_SIZE, IMG / f"{wid}-t.webp", 82)
             work["src"] = f"img/{wid}.webp"
             work["thumb"] = f"img/{wid}-t.webp"
     except Exception as e:
@@ -149,19 +155,59 @@ def collect(folder, info, series_id, medium):
         elif p.suffix.lower() not in {".md", ".json", ".txt"}:
             warn(f"art/{p.relative_to(ART).as_posix()} is not a supported image or video and was skipped")
     per_work = info.get("works") or {}
-    items = [w for w in (process(p, per_work.get(p.name, {}), series_id, medium) for p in files) if w]
-    # Inside a series: numbered files (01-, 02-) first in number order, then newest first.
+    items = [w for w in (process(p, per_work.get(p.name) or {}, series_id, medium) for p in files) if w]
+    # Display order: the Studio's "sequence" first, then numbered files (01-, 02-), then newest first.
+    seq = {name: i for i, name in enumerate(info.get("sequence") or [])}
     items.sort(key=lambda w: w["_file"].lower())
     items.sort(key=lambda w: w["_date"], reverse=True)
     items.sort(key=lambda w: (w["_num"] is None, w["_num"] or 0))
+    items.sort(key=lambda w: seq.get(w["_file"], 10**6))
     for i, w in enumerate(items):
         w["rank"] = i
     return items
 
 
+def repo_name():
+    env = os.environ.get("GITHUB_REPOSITORY")
+    if env:
+        return env
+    try:
+        url = subprocess.run(["git", "remote", "get-url", "origin"], cwd=ROOT, capture_output=True, text=True, timeout=10).stdout.strip()
+        m = re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?$", url)
+        if m:
+            return m.group(1)
+    except Exception:
+        pass
+    return ""
+
+
+def branch_name():
+    if os.environ.get("GITHUB_REF_NAME"):
+        return os.environ["GITHUB_REF_NAME"]
+    try:
+        b = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=ROOT, capture_output=True, text=True, timeout=10).stdout.strip()
+        if b and b != "HEAD":
+            return b
+    except Exception:
+        pass
+    return "main"
+
+
+def esc(s):
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+def inject(template_path, marker, payload):
+    page = template_path.read_text(encoding="utf-8")
+    if marker not in page:
+        sys.exit(f"{template_path.name} is missing its data block; restore it from the original file.")
+    blob = json.dumps(payload, ensure_ascii=False).replace("<", "\\u003c")
+    return page.replace(marker, marker.replace("{}", blob))
+
+
 def main():
     site = load_json(ROOT / "site.json")
-    medium = site.get("defaultMedium", "Procreate")
+    medium = site.get("defaultMedium") or "Procreate"
     if OUT.exists():
         shutil.rmtree(OUT)
     IMG.mkdir(parents=True)
@@ -178,11 +224,15 @@ def main():
             sid = "s" + h8(d.name)
             print(f"art/{d.name}/")
             items = collect(d, info, sid, medium)
+            if not items:
+                print("  (empty, not shown on the site)")
+                continue
+            order = info.get("order", num if num is not None else 10_000)
             entry = {
                 "id": sid,
                 "name": str(info.get("name") or name or d.name),
                 "desc": str(info.get("description", "")),
-                "_order": info.get("order", num if num is not None else 10_000),
+                "_order": order if isinstance(order, (int, float)) else 10_000,
             }
             cover = info.get("cover")
             if cover:
@@ -195,10 +245,11 @@ def main():
             works += items
 
     series.sort(key=lambda s: s["name"].lower())
-    series.sort(key=lambda s: s["_order"] if isinstance(s["_order"], (int, float)) else 10_000)
-    # "All" view: newest first.
-    works.sort(key=lambda w: w["_file"].lower())
-    works.sort(key=lambda w: w["_date"], reverse=True)
+    series.sort(key=lambda s: s["_order"])
+    position = {s["id"]: i for i, s in enumerate(series)}
+    # "All works": newest first; pieces added together keep their collection order.
+    works.sort(key=lambda w: (position.get(w["series"], 10**6), w["rank"]))
+    works.sort(key=lambda w: w["_date"][:10], reverse=True)
 
     featured = []
     for ref in site.get("featured", []) or []:
@@ -217,17 +268,8 @@ def main():
     data = {"site": public_site, "series": [clean(s) for s in series],
             "works": [clean(w) for w in works], "featured": featured}
 
-    template = (ROOT / "index.html").read_text(encoding="utf-8")
-    marker = '<script id="app-data" type="application/json">{}</script>'
-    if marker not in template:
-        sys.exit("index.html is missing the app-data block; restore it from the original template.")
-    blob = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
-    page = template.replace(marker, f'<script id="app-data" type="application/json">{blob}</script>')
-
-    def esc(s):
-        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
-
-    name = site.get("name", "Justin’s ArtVerse")
+    page = inject(ROOT / "index.html", '<script id="app-data" type="application/json">{}</script>', data)
+    name = site.get("name") or "Justin’s ArtVerse"
     page = re.sub(r"<title>.*?</title>", lambda m: f"<title>{esc(name)}</title>", page, count=1, flags=re.S)
     if site.get("description"):
         page = re.sub(r'<meta name="description" content="[^"]*">',
@@ -235,7 +277,18 @@ def main():
     (OUT / "index.html").write_text(page, encoding="utf-8")
     (OUT / ".nojekyll").write_text("")
 
-    print(f"\nBuilt {len(works)} works in {len(series)} series into _site/")
+    studio = ROOT / "studio.html"
+    if studio.exists():
+        (OUT / "studio").mkdir()
+        cfg = {"repo": repo_name(), "branch": branch_name()}
+        (OUT / "studio" / "index.html").write_text(
+            inject(studio, '<script id="studio-config" type="application/json">{}</script>', cfg), encoding="utf-8")
+        key = ROOT / "studio-key.json"
+        if key.exists():
+            shutil.copy2(key, OUT / "studio" / "key.json")
+        print(f"Studio page ready for {cfg['repo'] or 'an unknown repository'} ({cfg['branch']})")
+
+    print(f"\nBuilt {len(works)} works in {len(series)} collections into _site/")
     if warnings:
         print(f"{len(warnings)} warning(s); see above.")
 

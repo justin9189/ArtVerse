@@ -1,0 +1,94 @@
+{
+  "name": "Chemtrails Over the Country Club",
+  "description": "Thank u, next.",
+  "order": 1,
+  "sequence": [
+    "artwork-gd98.jpg",
+    "artwork-4tsn.jpg",
+    "artwork-wz9t.jpg",
+    "artwork-9wef.jpg",
+    "artwork-shuk.jpg",
+    "artwork-i89k.jpg",
+    "artwork-6b78.jpg",
+    "artwork-cr2c.jpg",
+    "artwork-vwqn.jpg",
+    "artwork-myy2.jpg",
+    "artwork-j996.jpg",
+    "artwork-qc33.jpg",
+    "095a7678b1d207773a727c036e1b0b3d-4fx7.jpg",
+    "artwork-zt6j.jpg",
+    "artwork-sr75.jpg",
+    "artwork-w7is.jpg",
+    "artwork-zbix.jpg"
+  ],
+  "works": {
+    "artwork-gd98.jpg": {
+      "title": "Sad Forever",
+      "year": "2026"
+    },
+    "artwork-4tsn.jpg": {
+      "title": "2 Much",
+      "year": "2026"
+    },
+    "artwork-wz9t.jpg": {
+      "title": "Daisies",
+      "year": "2026"
+    },
+    "artwork-9wef.jpg": {
+      "title": "Things You Do",
+      "year": "2026"
+    },
+    "artwork-shuk.jpg": {
+      "title": "My Regards",
+      "year": "2026"
+    },
+    "artwork-i89k.jpg": {
+      "title": "Off My Face",
+      "year": "2026"
+    },
+    "artwork-6b78.jpg": {
+      "title": "Moving Fast",
+      "year": "2026"
+    },
+    "artwork-cr2c.jpg": {
+      "title": "Butterflies",
+      "year": "2026"
+    },
+    "artwork-vwqn.jpg": {
+      "title": "Euphoria",
+      "year": "2026"
+    },
+    "artwork-myy2.jpg": {
+      "title": "Euphoria",
+      "year": "2026"
+    },
+    "artwork-j996.jpg": {
+      "title": "Live or Die",
+      "year": "2026"
+    },
+    "artwork-qc33.jpg": {
+      "title": "Hong Kong",
+      "year": "2026"
+    },
+    "095a7678b1d207773a727c036e1b0b3d-4fx7.jpg": {
+      "title": "Hailey",
+      "year": "2026"
+    },
+    "artwork-zt6j.jpg": {
+      "title": "Oh Well",
+      "year": "2026"
+    },
+    "artwork-sr75.jpg": {
+      "title": "Euphoria ",
+      "year": "2026"
+    },
+    "artwork-w7is.jpg": {
+      "title": "Cross Me",
+      "year": "2026"
+    },
+    "artwork-zbix.jpg": {
+      "title": "Less Than a Lover",
+      "year": "2026"
+    }
+  }
+}

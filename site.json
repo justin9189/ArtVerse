@@ -1,16 +1,16 @@
 {
   "name": "Justin’s ArtVerse",
-  "tagline": "Illustrations drawn in Procreate.\nEvery piece is a star.",
-  "bio": "Hi, I’m Justin. I draw on my iPad in Procreate.\nReplace this with a few lines about what you draw, what inspires you, and what you’re working on now.",
-  "description": "Illustrations by Justin, drawn in Procreate.",
-  "email": "",
+  "tagline": "Every feeling deserves a form",
+  "bio": "I'm Justin, an artist drawn to the things that are difficult to put into words.\n\nMy work explores the quiet complexities of human emotion — intimacy, longing, solitude, and the beauty of fleeting moments. Inspired by music, literature, cinema, and the people we encounter along the way, I turn feelings into lines and memories into images.\n\nThis space is not simply a collection of illustrations. It is an evolving archive of how I experience the world.\n\nSome things are better drawn than explained.",
+  "description": "An independent art archive by Justin Long, exploring emotion and memory through digital illustrations inspired by music, literature, movies, and people.",
+  "email": "tlong7@uw.edu",
   "links": [
     {
       "label": "Instagram",
-      "url": ""
+      "url": "https://www.instagram.com/itsjustin_long/"
     }
   ],
-  "accent": "#C8B37E",
+  "accent": "#A9B8D9",
   "defaultMedium": "Procreate",
   "featured": []
 }

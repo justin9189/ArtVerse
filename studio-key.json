@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "note": "Encrypted access key for the ArtVerse Studio. It is useless without the Studio password.",
+  "kdf": "PBKDF2-SHA256",
+  "iterations": 600000,
+  "salt": "X9KcX+ai3ZsYjXy19xHzfQ==",
+  "iv": "bDVvcTiIJsr3yHtQ",
+  "data": "84N4WQ4obkKh2+bA63oDSlVLez+DbGXtQJoV2QnFYMLj+5tYBloxaPYqh41h4HeAAzvO97xzUKYLidckupoZtNknl+O+Lqowtx+NuClEr7iU6xRaYoV0/Ajs+4S2gxBZWcWAmuemQTzLHpmh9qDflfkRK/b/9DoKLGQbhl36EZfvgtRXxg9tq1GmccZ5m819pIbLx0Qz"
+}

@@ -1,0 +1,89 @@
+{
+  "name": "How I’m Feeling",
+  "description": "Color is my feeling.",
+  "order": 3,
+  "sequence": [
+    "artwork-wdnn.jpg",
+    "artwork-6cvs.jpg",
+    "artwork-hf6p.jpg",
+    "artwork-ik3v.jpg",
+    "artwork-hdw5.jpg",
+    "artwork-t6gq.jpg",
+    "artwork-g8a2.jpg",
+    "artwork-ra83.jpg",
+    "artwork-yxyf.jpg",
+    "artwork-u6qp.jpg",
+    "artwork-sxia.jpg",
+    "artwork-e8cy.jpg",
+    "artwork-78xs.jpg",
+    "artwork-eu2k.jpg",
+    "artwork-85w5.jpg",
+    "artwork-4vwm.jpg"
+  ],
+  "works": {
+    "artwork-wdnn.jpg": {
+      "title": "16",
+      "year": "2026"
+    },
+    "artwork-6cvs.jpg": {
+      "title": "15",
+      "year": "2026"
+    },
+    "artwork-hf6p.jpg": {
+      "title": "14",
+      "year": "2026"
+    },
+    "artwork-ik3v.jpg": {
+      "title": "13",
+      "year": "2026"
+    },
+    "artwork-hdw5.jpg": {
+      "title": "12",
+      "year": "2026"
+    },
+    "artwork-t6gq.jpg": {
+      "title": "11",
+      "year": "2026"
+    },
+    "artwork-g8a2.jpg": {
+      "title": "10",
+      "year": "2026"
+    },
+    "artwork-ra83.jpg": {
+      "title": "09",
+      "year": "2026"
+    },
+    "artwork-yxyf.jpg": {
+      "title": "08",
+      "year": "2026"
+    },
+    "artwork-u6qp.jpg": {
+      "title": "07",
+      "year": "2026"
+    },
+    "artwork-sxia.jpg": {
+      "title": "06",
+      "year": "2026"
+    },
+    "artwork-e8cy.jpg": {
+      "title": "05",
+      "year": "2026"
+    },
+    "artwork-78xs.jpg": {
+      "title": "04",
+      "year": "2026"
+    },
+    "artwork-eu2k.jpg": {
+      "title": "03",
+      "year": "2026"
+    },
+    "artwork-85w5.jpg": {
+      "title": "02",
+      "year": "2026"
+    },
+    "artwork-4vwm.jpg": {
+      "title": "01",
+      "year": "2026"
+    }
+  }
+}

@@ -13,6 +13,7 @@ Reads:
 
 Writes _site/ with index.html, studio/ and web-sized images in _site/img/.
 """
+import colorsys
 import datetime
 import hashlib
 import json
@@ -105,6 +106,42 @@ def save_webp(im, size, dest, quality):
     return copy.size
 
 
+def dominant_color(im):
+    """A vivid, readable colour that stands for the picture, as '#rrggbb' (or None for grey art)."""
+    try:
+        sm = im.convert("RGB")
+        sm.thumbnail((64, 64), Image.LANCZOS)
+        raw = sm.tobytes()
+        total = len(raw) // 3
+        bins = {}
+        for i in range(0, len(raw), 3):
+            r, g, b = raw[i], raw[i + 1], raw[i + 2]
+            hh, ss, vv = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+            if vv < .14:
+                continue
+            wgt = (ss ** 1.6) * (.25 + vv)
+            acc = bins.setdefault(int(hh * 18) % 18, [0.0, 0.0, 0.0, 0.0])
+            acc[0] += wgt
+            acc[1] += r * wgt
+            acc[2] += g * wgt
+            acc[3] += b * wgt
+        if not bins:
+            return None
+        best = max(bins.values(), key=lambda a: a[0])
+        if best[0] / max(total, 1) < .012:
+            return None
+        r, g, b = (best[k] / best[0] / 255 for k in (1, 2, 3))
+        hh, ss, vv = colorsys.rgb_to_hsv(r, g, b)
+        if ss < .12:
+            return None
+        ss = min(.78, max(.34, ss))
+        vv = min(.98, max(.84, vv))
+        r, g, b = colorsys.hsv_to_rgb(hh, ss, vv)
+        return "#%02x%02x%02x" % (round(r * 255), round(g * 255), round(b * 255))
+    except Exception:
+        return None
+
+
 def process(f, meta, series_id, medium):
     rel = f.relative_to(ART).as_posix()
     wid = "w" + h8(rel)
@@ -128,12 +165,14 @@ def process(f, meta, series_id, medium):
             shutil.copy2(f, IMG / (wid + ".gif"))
             with Image.open(f) as im:
                 work["w"], work["h"] = im.size
+                work["color"] = dominant_color(im)
             work["src"] = f"img/{wid}.gif"
         else:
             with Image.open(f) as im:
                 im = ImageOps.exif_transpose(im)
                 alpha = im.mode in ("RGBA", "LA") or (im.mode == "P" and "transparency" in im.info)
                 im = im.convert("RGBA" if alpha else "RGB")
+                work["color"] = dominant_color(im)
                 work["w"], work["h"] = save_webp(im, FULL_SIZE, IMG / f"{wid}.webp", 88)
                 save_webp(im, THUMB_SIZE, IMG / f"{wid}-t.webp", 82)
             work["src"] = f"img/{wid}.webp"
@@ -241,6 +280,9 @@ def main():
                     entry["cover"] = match["id"]
                 else:
                     warn(f'cover "{cover}" in art/{d.name}/_info.json was not found in that folder')
+            lead = next((w for w in items if w["id"] == entry.get("cover")), items[0])
+            if lead.get("color"):
+                entry["color"] = lead["color"]
             series.append(entry)
             works += items
 
@@ -262,7 +304,7 @@ def main():
             warn(f'featured image "{ref}" in site.json was not found under art/')
 
     def clean(d):
-        return {k: v for k, v in d.items() if not k.startswith("_")}
+        return {k: v for k, v in d.items() if not k.startswith("_") and v is not None}
 
     public_site = {k: site[k] for k in ("name", "tagline", "bio", "email", "links", "accent") if k in site}
     data = {"site": public_site, "series": [clean(s) for s in series],

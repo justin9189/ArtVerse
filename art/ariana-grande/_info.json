@@ -1,0 +1,44 @@
+{
+  "name": "Ariana Grande",
+  "description": "Good luck, darling.",
+  "order": 2,
+  "sequence": [
+    "artwork-ufhj.jpg",
+    "artwork-jy74.jpg",
+    "artwork-ekrk.jpg",
+    "artwork-7izc.jpg",
+    "artwork-k3rt.jpg",
+    "artwork-25f8.jpg",
+    "artwork-mhtt.jpg"
+  ],
+  "works": {
+    "artwork-ufhj.jpg": {
+      "title": "Past Life",
+      "year": "2026"
+    },
+    "artwork-jy74.jpg": {
+      "title": "Oh Well",
+      "year": "2026"
+    },
+    "artwork-ekrk.jpg": {
+      "title": "Friends",
+      "year": "2026"
+    },
+    "artwork-7izc.jpg": {
+      "title": "Dysfunction ",
+      "year": "2026"
+    },
+    "artwork-k3rt.jpg": {
+      "title": "Eternal Sunshine",
+      "year": "2026"
+    },
+    "artwork-25f8.jpg": {
+      "title": "Nowhere, Nobody",
+      "year": "2026"
+    },
+    "artwork-mhtt.jpg": {
+      "title": "Petal",
+      "year": "2026"
+    }
+  }
+}

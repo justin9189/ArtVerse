@@ -1,7 +1,7 @@
 {
   "name": "How I’m Feeling",
   "description": "Color is my feeling.",
-  "order": 3,
+  "order": 1,
   "sequence": [
     "artwork-wdnn.jpg",
     "artwork-6cvs.jpg",

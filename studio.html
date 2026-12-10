@@ -127,6 +127,10 @@ label.f>span{font-size:13px;color:var(--mute)}
 .ed-name:focus{border-bottom-color:var(--accent)}
 .ed-desc{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 0;color:var(--mute);min-height:44px;font-size:15px}
 .ed-desc:focus{color:var(--ink)}
+.ed-story{margin-top:18px}
+.ed-story>span{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-bottom:8px}
+.ed-story>span em{font-style:normal;color:var(--dim)}
+.ed-story textarea{min-height:120px;line-height:1.6;font-size:15px;resize:vertical}
 .ed-meta{display:flex;gap:10px;align-items:center;color:var(--dim);font-size:13px;margin-top:10px;flex-wrap:wrap}
 .drop{display:grid;place-items:center;gap:6px;text-align:center;padding:30px 20px;border:1px dashed var(--line2);border-radius:18px;margin-bottom:28px;cursor:pointer;transition:border-color .25s,background .25s}
 .drop:hover,.drop.over{border-color:var(--accent);background:rgba(200,179,126,.05)}
@@ -459,7 +463,7 @@ async function loadRepo(){
   }
   const mkWork=(e,folder,meta)=>{
     const file=e.path.split('/').pop();
-    return {key:nk(),file,origPath:e.path,sha:e.sha,size:e.size,title:meta.title||titleFrom(file),year:String(meta.year||''),desc:meta.description||'',medium:meta.medium||'',
+    return {key:nk(),file,origPath:e.path,sha:e.sha,size:e.size,title:meta.title||titleFrom(file),year:String(meta.year||''),desc:meta.description||'',medium:meta.medium||'',wide:!!meta.wide,
       featured:featured.has(e.path.slice(4)),blob:null,url:null};
   };
   const order=(works,seq)=>{
@@ -480,7 +484,7 @@ async function loadRepo(){
     const meta=info.works||{};
     const works=order(f.files.map(e=>mkWork(e,folder,meta[e.path.split('/').pop()]||{})),info.sequence);
     const m=PREFIX.exec(folder);
-    cols.push({key:nk(),slug:folder,name:info.name||folder.replace(PREFIX,'').trim()||folder,desc:info.description||'',
+    cols.push({key:nk(),slug:folder,name:info.name||folder.replace(PREFIX,'').trim()||folder,desc:info.description||'',story:typeof info.story==='string'?info.story:'',
       cover:info.cover||null,info,infoText,works,otherPaths:f.other.map(e=>e.path),
       sortKey:typeof info.order==='number'?info.order:(m?+m[1]:1e4)});
   }
@@ -590,6 +594,8 @@ function renderEditor(c){
         h('input',{class:'ed-name',value:c.name,placeholder:'Collection name','aria-label':'Collection name',maxlength:'80',
           oninput:e=>{c.name=e.target.value;change('renamed a collection');const n=document.querySelector('.citem.sel .nm');if(n&&n.firstChild)n.firstChild.textContent=c.name||'Untitled collection';}}),
         h('textarea',{class:'ed-desc',placeholder:'A sentence or two about this collection (shown on the site, optional)','aria-label':'Collection description',rows:'2',oninput:e=>{c.desc=e.target.value;change('edited a collection description');}},c.desc),
+        h('label',{class:'f ed-story'},h('span',{},'Story',h('em',{},'Shown on the collection page. Leave a blank line between paragraphs; start a line with > for a large quote.')),
+          h('textarea',{placeholder:'What inspired this series, how you made it, what it means to you (optional)',rows:'5',oninput:e=>{c.story=e.target.value;change('edited a collection story');}},c.story||'')),
         h('div',{class:'ed-meta'},h('span',{},plural(works.length,'work','works')),c.slug?h('span',{},'Folder art/'+c.slug):h('span',{},'New, created when you publish'))),
       h('button',{class:'btn danger sm',onclick:()=>deleteCollection(c)},'Delete collection'))
     :h('div',{class:'ed-head'},h('div',{},h('h2',{class:'ph2'},'Uncategorized'),h('p',{class:'muted'},'Artwork placed directly in the art folder. Open a piece and choose a collection to move it.')));
@@ -608,7 +614,7 @@ function card(c,w,i,works){
   const el=h('div',{class:'card',draggable:'true','data-k':w.key},
     h('div',{class:'th',onclick:()=>openDetail(c,w),role:'button',tabindex:'0','aria-label':'Edit '+w.title,onkeydown:e=>{if(e.key==='Enter')openDetail(c,w);}},
       thumbImg(w),
-      h('div',{class:'badges'},w.blob?h('span',{class:'badge new'},'Not published'):null,isCover?h('span',{class:'badge'},'Cover'):null,w.featured?h('span',{class:'badge'},'Home'):null)),
+      h('div',{class:'badges'},w.blob?h('span',{class:'badge new'},'Not published'):null,isCover?h('span',{class:'badge'},'Cover'):null,w.featured?h('span',{class:'badge'},'Home'):null,w.wide&&c?h('span',{class:'badge'},'Plate'):null)),
     h('input',{class:'t',value:w.title,'aria-label':'Title',maxlength:'120',oninput:e=>{w.title=e.target.value;change('edited titles');}}),
     h('div',{class:'acts'},
       h('button',{class:'ic'+(w.featured?' on':''),title:'Show on the home page dial','aria-label':'Show on the home page','aria-pressed':String(!!w.featured),onclick:()=>{w.featured=!w.featured;change('changed home page picks');render();}},icon(IC.star)),
@@ -644,6 +650,7 @@ function openDetail(c,w){
   col.value=c?c.key:'';
   const feat=h('input',{type:'checkbox',checked:w.featured});
   const cov=h('input',{type:'checkbox',checked:!!(c&&c.cover===w.file)});
+  const wide=h('input',{type:'checkbox',checked:!!w.wide});
   const m=modal('Artwork details',h('div',{class:'detail'},
     h('div',{class:'pv'},thumbImg(w,true)),
     h('div',{},
@@ -652,11 +659,12 @@ function openDetail(c,w){
       h('label',{class:'f'},h('span',{},'Description'),desc),
       h('label',{class:'f'},h('span',{},'Collection'),col),
       h('label',{class:'check'},feat,'Show on the home page dial'),
-      h('label',{class:'check'},cov,'Use as the collection cover'))),
+      h('label',{class:'check'},cov,'Use as the collection cover'),
+      h('label',{class:'check'},wide,'Show full width on the collection page'))),
     [h('button',{class:'btn danger sm',style:'margin-right:auto',onclick:()=>{m.close();removeWork(c,w);}},'Delete artwork'),
      h('button',{class:'btn ghost',onclick:()=>m.close()},'Cancel'),
      h('button',{class:'btn gold',onclick:()=>{
-       w.title=title.value.trim()||'Untitled';w.year=year.value.trim();w.medium=medium.value.trim();w.desc=desc.value.trim();w.featured=feat.checked;
+       w.title=title.value.trim()||'Untitled';w.year=year.value.trim();w.medium=medium.value.trim();w.desc=desc.value.trim();w.featured=feat.checked;w.wide=wide.checked;
        const target=col.value?findCol(col.value):null;
        if(target!==c){
          const from=c?c.works:S.unsorted;from.splice(from.indexOf(w),1);
@@ -679,7 +687,7 @@ function newCollection(){
     [h('button',{class:'btn ghost',onclick:()=>m.close()},'Cancel'),
      h('button',{class:'btn gold',onclick:()=>{
        const n=name.value.trim();if(!n){name.focus();return;}
-       const c={key:nk(),slug:null,name:n,desc:desc.value.trim(),cover:null,info:{},infoText:null,works:[],otherPaths:[]};
+       const c={key:nk(),slug:null,name:n,desc:desc.value.trim(),story:'',cover:null,info:{},infoText:null,works:[],otherPaths:[]};
        S.cols.push(c);sel={type:'col',key:c.key};change('added collection “'+n+'”');m.close();render();
      }},'Create')]);
   name.focus();
@@ -807,10 +815,11 @@ async function discard(){
 }
 function infoFor(c,slugFolder){
   const works={};
-  c.works.forEach(w=>{works[w.file]={title:w.title||'Untitled'};if(w.year)works[w.file].year=w.year;if(w.desc)works[w.file].description=w.desc;if(w.medium)works[w.file].medium=w.medium;});
+  c.works.forEach(w=>{works[w.file]={title:w.title||'Untitled'};if(w.year)works[w.file].year=w.year;if(w.desc)works[w.file].description=w.desc;if(w.medium)works[w.file].medium=w.medium;if(w.wide)works[w.file].wide=true;});
   const keep=Object.assign({},c.info||{});
-  delete keep.name;delete keep.description;delete keep.order;delete keep.cover;delete keep.sequence;delete keep.works;
+  delete keep.name;delete keep.description;delete keep.story;delete keep.order;delete keep.cover;delete keep.sequence;delete keep.works;
   const o=Object.assign({name:c.name.trim()||slugFolder,description:c.desc.trim()},keep);
+  const story=(c.story||'').replace(/\r\n/g,'\n').trim();if(story)o.story=story;
   o.order=S.cols.indexOf(c)+1;
   const cov=c.works.find(w=>w.file===c.cover);if(cov)o.cover=cov.file;
   o.sequence=c.works.map(w=>w.file);

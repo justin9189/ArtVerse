@@ -11,7 +11,8 @@ Reads:
   studio.html               the password-protected Studio page
   studio-key.json           the Studio's encrypted access key (created by the Studio)
 
-Writes _site/ with index.html, studio/ and web-sized images in _site/img/.
+Writes _site/ with index.html, studio/, web-sized images in _site/img/ and og.jpg,
+the picture shown when someone shares a link to the site.
 """
 import colorsys
 import datetime
@@ -24,7 +25,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageOps
+import random
+
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 try:  # lets iPhone/iPad .heic photos work too
     from pillow_heif import register_heif_opener
@@ -157,6 +160,8 @@ def process(f, meta, series_id, medium):
         "desc": str(meta.get("description", "")),
         "_num": num, "_date": date, "_file": f.name,
     }
+    if meta.get("wide"):
+        work["wide"] = True
     try:
         if ext in VIDEO:
             shutil.copy2(f, IMG / (wid + ext))
@@ -243,6 +248,160 @@ def inject(template_path, marker, payload):
     blob = json.dumps(payload, ensure_ascii=False).replace("<", "\\u003c")
     return page.replace(marker, marker.replace("{}", blob))
 
+FONTS = Path(__file__).resolve().parent / "fonts"
+
+
+def font(name, size, weight=None):
+    try:
+        f = ImageFont.truetype(str(FONTS / name), size)
+        if weight is not None:
+            try:
+                f.set_variation_by_axes([weight])
+            except Exception:
+                pass
+        return f
+    except Exception:
+        return ImageFont.load_default(size)
+
+
+def hex_rgb(v, fallback=(200, 179, 126)):
+    try:
+        v = v.lstrip("#")
+        return tuple(int(v[i:i + 2], 16) for i in (0, 2, 4))
+    except Exception:
+        return fallback
+
+
+def site_url(site):
+    """The public address of the site, used for link previews."""
+    if site.get("url"):
+        return str(site["url"]).rstrip("/") + "/"
+    cname = ROOT / "CNAME"
+    if cname.exists():
+        host = cname.read_text(encoding="utf-8").strip()
+        if host:
+            return f"https://{host}/"
+    repo = repo_name()
+    if "/" in repo:
+        owner, name = repo.split("/", 1)
+        if name.lower() == f"{owner.lower()}.github.io":
+            return f"https://{owner.lower()}.github.io/"
+        return f"https://{owner.lower()}.github.io/{name}/"
+    return ""
+
+
+def share_image(site, works, series, featured, dest):
+    """A 1200x630 card in the ArtVerse style for link previews."""
+    S = 2
+    W, H = 1200 * S, 630 * S
+    accent = hex_rgb(site.get("accent") or "#C8B37E")
+    lead = next((w for fid in featured for w in works if w["id"] == fid and w.get("thumb")), None) \
+        or next((w for w in works if w.get("thumb")), None)
+    glow = hex_rgb(lead["color"]) if lead and lead.get("color") else accent
+
+    im = Image.new("RGB", (W, H), (6, 7, 10))
+    haze = Image.new("RGB", (W, H), (6, 7, 10))
+    d = ImageDraw.Draw(haze)
+    cx, cy, R = int(W * .745), H // 2, int(H * .37)
+    d.ellipse([cx - R * 1.7, cy - R * 1.7, cx + R * 1.7, cy + R * 1.7], fill=tuple(int(c * .32) for c in glow))
+    d.ellipse([-W * .2, H * .7, W * .35, H * 1.4], fill=tuple(int(c * .12) for c in glow))
+    im = haze.filter(ImageFilter.GaussianBlur(160 * S // 2))
+    d = ImageDraw.Draw(im)
+
+    rnd = random.Random(7)
+    for _ in range(420):
+        x, y = rnd.random() * W, rnd.random() * H
+        r = rnd.choice([.6, .8, 1, 1, 1.3, 1.8]) * S
+        a = rnd.uniform(.25, .9)
+        d.ellipse([x - r, y - r, x + r, y + r], fill=tuple(int(233 * a) for _ in range(3)))
+
+    ink, mute, line = (233, 228, 216), (148, 145, 138), (70, 70, 72)
+    for rr, wdt in ((R + 46 * S, 1), (R + 112 * S, 1)):
+        d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], outline=line, width=wdt * S)
+    import math
+    for a in range(0, 360, 2):
+        big, mid = a % 30 == 0, a % 10 == 0
+        r1, r2 = R + 18 * S, R + (40 if big else 32 if mid else 26) * S
+        t = math.radians(a - 90)
+        col = ink if big else mute
+        d.line([cx + math.cos(t) * r1, cy + math.sin(t) * r1, cx + math.cos(t) * r2, cy + math.sin(t) * r2],
+               fill=col, width=4 if big else 2)
+    dot = R + 112 * S
+    d.ellipse([cx - 6 * S, cy - dot - 6 * S, cx + 6 * S, cy - dot + 6 * S], fill=accent)
+
+    disc = Image.new("RGB", (2 * R, 2 * R), (12, 14, 19))
+    if lead:
+        try:
+            with Image.open(OUT / lead["thumb"]) as art:
+                art = ImageOps.fit(art.convert("RGB"), (2 * R, 2 * R), Image.LANCZOS)
+                disc.paste(art)
+        except Exception:
+            pass
+    mask = Image.new("L", (2 * R, 2 * R), 0)
+    ImageDraw.Draw(mask).ellipse([0, 0, 2 * R - 1, 2 * R - 1], fill=255)
+    vign = Image.new("L", (2 * R, 2 * R), 0)
+    ImageDraw.Draw(vign).ellipse([R * .12, R * .12, R * 1.88, R * 1.88], fill=255)
+    vign = vign.filter(ImageFilter.GaussianBlur(R // 5))
+    disc = Image.composite(disc, Image.new("RGB", disc.size, (6, 7, 10)), Image.eval(vign, lambda v: 150 + v * 105 // 255))
+    im.paste(disc, (cx - R, cy - R), mask)
+    d = ImageDraw.Draw(im)
+    d.ellipse([cx - R, cy - R, cx + R, cy + R], outline=(80, 80, 82), width=S)
+
+    name = (site.get("name") or "Justin’s ArtVerse").split()
+    big = name.pop() if len(name) > 1 else name[0]
+    kicker = " ".join(name) if name and name[0] != big else ""
+    left = 72 * S
+    size = 168 * S
+    fbig = font("Cormorant.ttf", size, 300)
+    while fbig.getlength(big) > W * .46 and size > 60 * S:
+        size -= 6 * S
+        fbig = font("Cormorant.ttf", size, 300)
+    y = 210 * S
+    if kicker:
+        fk = font("Cormorant-Italic.ttf", 56 * S, 300)
+        d.text((left + 6 * S, y), kicker, font=fk, fill=mute)
+        y += 50 * S
+    d.text((left - 4 * S, y), big, font=fbig, fill=ink)
+    base = y + size * 1.02
+    d.line([left, base + 24 * S, left + 460 * S, base + 24 * S], fill=line, width=S)
+    small = font("Jost.ttf", 23 * S, 300)
+    tag = (site.get("tagline") or "").split("\n")[0].strip()
+    if tag:
+        d.text((left, base + 50 * S), tag, font=small, fill=mute)
+    n_series = len(series)
+    count = f"{len(works)} {'work' if len(works) == 1 else 'works'}"
+    if n_series:
+        count += f"   ·   {n_series} {'collection' if n_series == 1 else 'collections'}"
+    d.text((left, H - 74 * S), count.upper(), font=font("Jost.ttf", 17 * S, 400), fill=(110, 108, 104))
+
+    im.resize((1200, 630), Image.LANCZOS).save(dest, "JPEG", quality=88, optimize=True, progressive=True)
+
+
+def share_meta(site, url, image_version):
+    title = esc(site.get("name") or "Justin’s ArtVerse")
+    desc = esc(site.get("description") or site.get("tagline") or "")
+    tags = [
+        '<meta property="og:type" content="website">',
+        f'<meta property="og:title" content="{title}">',
+        f'<meta property="og:site_name" content="{title}">',
+        f'<meta property="og:description" content="{desc}">',
+        '<meta name="twitter:card" content="summary_large_image">',
+        f'<meta name="twitter:title" content="{title}">',
+        f'<meta name="twitter:description" content="{desc}">',
+    ]
+    if url:
+        img = f"{url}og.jpg?v={image_version}"
+        tags += [
+            f'<meta property="og:url" content="{esc(url)}">',
+            f'<meta property="og:image" content="{esc(img)}">',
+            '<meta property="og:image:width" content="1200">',
+            '<meta property="og:image:height" content="630">',
+            f'<meta property="og:image:alt" content="{title}">',
+            f'<meta name="twitter:image" content="{esc(img)}">',
+            f'<link rel="canonical" href="{esc(url)}">',
+        ]
+    return "\n".join(tags)
+
 
 def main():
     site = load_json(ROOT / "site.json")
@@ -271,6 +430,7 @@ def main():
                 "id": sid,
                 "name": str(info.get("name") or name or d.name),
                 "desc": str(info.get("description", "")),
+                "story": str(info.get("story") or "").strip() or None,
                 "_order": order if isinstance(order, (int, float)) else 10_000,
             }
             cover = info.get("cover")
@@ -316,6 +476,14 @@ def main():
     if site.get("description"):
         page = re.sub(r'<meta name="description" content="[^"]*">',
                       lambda m: f'<meta name="description" content="{esc(site["description"])}">', page, count=1)
+    url = site_url(site)
+    version = ""
+    try:
+        share_image(site, works, series, featured, OUT / "og.jpg")
+        version = hashlib.sha1((OUT / "og.jpg").read_bytes()).hexdigest()[:8]
+    except Exception as e:
+        warn(f"could not draw the link-preview picture ({e})")
+    page = page.replace("<!-- share-meta -->", share_meta(site, url if version else "", version), 1)
     (OUT / "index.html").write_text(page, encoding="utf-8")
     (OUT / ".nojekyll").write_text("")
 

@@ -12,5 +12,13 @@
   ],
   "accent": "#A9B8D9",
   "defaultMedium": "Procreate",
-  "featured": []
+  "featured": [],
+  "portrait": "about/portrait-ucv6.jpg",
+  "location": "Seattle, WA",
+  "tools": [
+    "Procreate",
+    "Apple Pencil",
+    "Apple Notes",
+    "iPad Pro"
+  ]
 }

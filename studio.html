@@ -132,6 +132,15 @@ label.f>span{font-size:13px;color:var(--mute)}
 .ed-story>span em{font-style:normal;color:var(--dim)}
 .ed-story textarea{min-height:120px;line-height:1.6;font-size:15px;resize:vertical}
 .ed-playlist{margin-top:4px}
+.songrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.mres{display:grid;gap:4px;margin:-6px 0 14px}
+.mres:empty{display:none}
+.mres button{display:grid;grid-template-columns:42px minmax(0,1fr);gap:10px;align-items:center;text-align:left;padding:6px;border-radius:10px;border:1px solid transparent;transition:background .2s,border-color .2s}
+.mres button:hover,.mres button.sel{background:rgba(233,228,216,.05);border-color:var(--line2)}
+.mres img{width:42px;height:42px;border-radius:4px;object-fit:cover;background:var(--deep)}
+.mres b{display:block;font-weight:400;font-size:14px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mres small{display:block;font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mres p{font-size:13px;color:var(--mute);margin:0;padding:4px 2px}
 .portrait-f{display:flex;align-items:center;gap:18px;margin-bottom:18px}
 .portrait-f .pic{width:92px;height:115px;border-radius:999px 999px 8px 8px;overflow:hidden;background:var(--deep);border:1px solid var(--line);flex:none;display:grid;place-items:center;color:var(--dim);font-size:12px}
 .portrait-f .pic img{width:100%;height:100%;object-fit:cover}
@@ -470,7 +479,7 @@ async function loadRepo(){
   }
   const mkWork=(e,folder,meta)=>{
     const file=e.path.split('/').pop();
-    return {key:nk(),file,origPath:e.path,sha:e.sha,size:e.size,title:meta.title||titleFrom(file),year:String(meta.year||''),desc:meta.description||'',medium:meta.medium||'',wide:!!meta.wide,song:meta.song||'',songUrl:meta.songUrl||'',
+    return {key:nk(),file,origPath:e.path,sha:e.sha,size:e.size,title:meta.title||titleFrom(file),year:String(meta.year||''),desc:meta.description||'',medium:meta.medium||'',wide:!!meta.wide,song:meta.song||'',songUrl:meta.songUrl||'',songId:String(meta.songId||''),
       featured:featured.has(e.path.slice(4)),blob:null,url:null};
   };
   const order=(works,seq)=>{
@@ -650,6 +659,18 @@ async function removeWork(c,w){
   if(c&&c.cover===w.file)c.cover=null;
   change('deleted artwork');render();
 }
+/* Apple Music search (the free iTunes Search API, read with JSONP because it sends no CORS headers) */
+function itunesSearch(term){
+  return new Promise((res,rej)=>{
+    const cb='itunes_'+rand(8),sc=document.createElement('script');
+    const done=()=>{clearTimeout(t);delete window[cb];sc.remove();};
+    const t=setTimeout(()=>{done();rej(new Error('timeout'));},9000);
+    window[cb]=d=>{done();res((d&&d.results)||[]);};
+    sc.onerror=()=>{done();rej(new Error('blocked'));};
+    sc.src='https://itunes.apple.com/search?media=music&entity=song&limit=10&term='+encodeURIComponent(term)+'&callback='+cb;
+    document.head.append(sc);
+  });
+}
 function openDetail(c,w){
   const title=h('input',{value:w.title,maxlength:'120'});
   const year=h('input',{value:w.year||'',placeholder:'For example '+thisYear,inputmode:'numeric',maxlength:'9'});
@@ -660,15 +681,36 @@ function openDetail(c,w){
   const feat=h('input',{type:'checkbox',checked:w.featured});
   const cov=h('input',{type:'checkbox',checked:!!(c&&c.cover===w.file)});
   const wide=h('input',{type:'checkbox',checked:!!w.wide});
+  let songId=w.songId||'',picked=w.song||'';
   const song=h('input',{value:w.song||'',placeholder:'For example: Daisies — Ashnikko',maxlength:'140'});
-  const songUrl=h('input',{value:w.songUrl||'',placeholder:'Leave blank to search for the song on Spotify'});
+  const songUrl=h('input',{value:w.songUrl||'',placeholder:'Leave blank to use Apple Music or Spotify'});
+  const mres=h('div',{class:'mres'});
+  song.addEventListener('input',()=>{if(song.value.trim()!==picked)songId='';});
+  const findSong=async()=>{
+    const term=song.value.replace(/\s+[—–-]\s+/,' ').trim();
+    if(!term){song.focus();return;}
+    mres.replaceChildren(h('p',{},'Searching Apple Music…'));
+    try{
+      const list=(await itunesSearch(term)).filter(r=>r.kind==='song').slice(0,6);
+      if(!list.length){mres.replaceChildren(h('p',{},'No songs found. Check the spelling, or keep the name as it is.'));return;}
+      mres.replaceChildren(...list.map(r=>{
+        const b=h('button',{type:'button',class:String(r.trackId)===songId?'sel':'',onclick:()=>{
+          songId=String(r.trackId);picked=r.trackName+' — '+r.artistName;song.value=picked;
+          mres.querySelectorAll('button').forEach(x=>x.classList.toggle('sel',x===b));
+        }},r.artworkUrl100?h('img',{src:r.artworkUrl100,alt:''}):h('img',{alt:''}),h('span',{},h('b',{},r.trackName),h('small',{},[r.artistName,r.collectionName,String(r.releaseDate||'').slice(0,4)].filter(Boolean).join(' · '))));
+        return b;
+      }));
+    }catch(e){mres.replaceChildren(h('p',{},'Apple Music could not be reached. The site will still look the song up by its name.'));}
+  };
+  song.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();findSong();}});
   const m=modal('Artwork details',h('div',{class:'detail'},
     h('div',{class:'pv'},thumbImg(w,true)),
     h('div',{},
       h('label',{class:'f'},h('span',{},'Title'),title),
       h('div',{class:'row2',style:'grid-template-columns:1fr 1fr'},h('label',{class:'f'},h('span',{},'Year'),year),h('label',{class:'f'},h('span',{},'Medium'),medium)),
       h('label',{class:'f'},h('span',{},'Description'),desc),
-      h('label',{class:'f'},h('span',{},'Song (title — artist)'),song),
+      h('div',{class:'f'},h('span',{class:'muted',style:'font-size:13px;display:block;margin-bottom:7px'},'Song (title — artist)'),h('div',{class:'songrow'},song,h('button',{class:'btn ghost sm',type:'button',onclick:findSong},'Find'))),
+      mres,
       h('label',{class:'f'},h('span',{},'Song link (optional: Spotify, Apple Music or YouTube)'),songUrl),
       h('label',{class:'f'},h('span',{},'Collection'),col),
       h('label',{class:'check'},feat,'Show on the home page dial'),
@@ -677,7 +719,7 @@ function openDetail(c,w){
     [h('button',{class:'btn danger sm',style:'margin-right:auto',onclick:()=>{m.close();removeWork(c,w);}},'Delete artwork'),
      h('button',{class:'btn ghost',onclick:()=>m.close()},'Cancel'),
      h('button',{class:'btn gold',onclick:()=>{
-       w.title=title.value.trim()||'Untitled';w.year=year.value.trim();w.medium=medium.value.trim();w.desc=desc.value.trim();w.featured=feat.checked;w.wide=wide.checked;w.song=song.value.trim();w.songUrl=w.song?songUrl.value.trim():'';
+       w.title=title.value.trim()||'Untitled';w.year=year.value.trim();w.medium=medium.value.trim();w.desc=desc.value.trim();w.featured=feat.checked;w.wide=wide.checked;w.song=song.value.trim();w.songUrl=w.song?songUrl.value.trim():'';w.songId=w.song&&songId?songId:'';
        const target=col.value?findCol(col.value):null;
        if(target!==c){
          const from=c?c.works:S.unsorted;from.splice(from.indexOf(w),1);
@@ -864,7 +906,7 @@ async function discard(){
 }
 function infoFor(c,slugFolder){
   const works={};
-  c.works.forEach(w=>{works[w.file]={title:w.title||'Untitled'};if(w.year)works[w.file].year=w.year;if(w.desc)works[w.file].description=w.desc;if(w.medium)works[w.file].medium=w.medium;if(w.wide)works[w.file].wide=true;if(w.song){works[w.file].song=w.song;if(w.songUrl)works[w.file].songUrl=w.songUrl;}});
+  c.works.forEach(w=>{works[w.file]={title:w.title||'Untitled'};if(w.year)works[w.file].year=w.year;if(w.desc)works[w.file].description=w.desc;if(w.medium)works[w.file].medium=w.medium;if(w.wide)works[w.file].wide=true;if(w.song){works[w.file].song=w.song;if(w.songUrl)works[w.file].songUrl=w.songUrl;if(w.songId)works[w.file].songId=w.songId;}});
   const keep=Object.assign({},c.info||{});
   delete keep.name;delete keep.description;delete keep.story;delete keep.playlist;delete keep.order;delete keep.cover;delete keep.sequence;delete keep.works;
   const o=Object.assign({name:c.name.trim()||slugFolder,description:c.desc.trim()},keep);
@@ -879,7 +921,7 @@ function infoFor(c,slugFolder){
 function rootInfo(){
   if(!S.unsorted.length&&!S.rootInfoText)return null;
   const works={};
-  S.unsorted.forEach(w=>{works[w.file]={title:w.title||'Untitled'};if(w.year)works[w.file].year=w.year;if(w.desc)works[w.file].description=w.desc;if(w.medium)works[w.file].medium=w.medium;if(w.song){works[w.file].song=w.song;if(w.songUrl)works[w.file].songUrl=w.songUrl;}});
+  S.unsorted.forEach(w=>{works[w.file]={title:w.title||'Untitled'};if(w.year)works[w.file].year=w.year;if(w.desc)works[w.file].description=w.desc;if(w.medium)works[w.file].medium=w.medium;if(w.song){works[w.file].song=w.song;if(w.songUrl)works[w.file].songUrl=w.songUrl;if(w.songId)works[w.file].songId=w.songId;}});
   const keep=Object.assign({},S.rootInfo||{});delete keep.sequence;delete keep.works;
   return JSON.stringify(Object.assign(keep,{sequence:S.unsorted.map(w=>w.file),works}),null,2)+'\n';
 }

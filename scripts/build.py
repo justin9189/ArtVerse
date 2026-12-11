@@ -23,6 +23,10 @@ import re
 import shutil
 import subprocess
 import sys
+import time
+import unicodedata
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 import random
@@ -168,6 +172,8 @@ def process(f, meta, series_id, medium):
         link = str(meta.get("songUrl") or "").strip()
         if link:
             work["songUrl"] = link
+        if str(meta.get("songId") or "").strip().isdigit():
+            work["_songId"] = str(meta["songId"]).strip()
     try:
         if ext in VIDEO:
             shutil.copy2(f, IMG / (wid + ext))
@@ -428,6 +434,172 @@ def portrait_image(site):
         warn(f"could not read the portrait {ref} ({e})")
         return None
 
+# ---------------------------------------------------------------- music
+# Song details (cover, artist, album, a 30-second preview) come from Apple's free
+# iTunes Search API. Results are kept in .cache/ so each song is looked up once;
+# the GitHub workflow saves that folder between builds.
+CACHE = ROOT / ".cache"
+MUSIC_CACHE = CACHE / "music.json"
+COVER_CACHE = CACHE / "covers"
+ITUNES = "https://itunes.apple.com"
+MAX_LOOKUPS = 60          # new lookups per build; the rest wait for the next build
+LOOKUP_GAP = 3.1          # seconds between requests (Apple allows about 20 a minute)
+MISS_TTL = 7 * 86400      # retry songs that were not found after a week
+
+
+def http_get(url, timeout=12):
+    req = urllib.request.Request(url, headers={"User-Agent": "ArtVerse-build/1.0"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+
+def norm(t):
+    t = unicodedata.normalize("NFKD", str(t or "")).encode("ascii", "ignore").decode().lower()
+    t = re.sub(r"\(.*?\)|\[.*?\]", " ", t)
+    t = re.sub(r"\b(feat|ft|with)\b.*$", " ", t)
+    return re.sub(r"[^a-z0-9]+", " ", t).strip()
+
+
+def split_song(text):
+    m = re.match(r"^(.+?)\s+[—–-]\s+(.+)$", str(text or "").strip())
+    return (m.group(1).strip(), m.group(2).strip()) if m else (str(text or "").strip(), "")
+
+
+class Music:
+    def __init__(self):
+        try:
+            self.cache = json.loads(MUSIC_CACHE.read_text(encoding="utf-8"))
+        except Exception:
+            self.cache = {}
+        self.lookups = 0
+        self.failures = 0
+        self.last = 0.0
+        self.found = self.missing = self.waiting = 0
+
+    def _json(self, path, params):
+        if self.failures >= 3:
+            return None
+        gap = LOOKUP_GAP - (time.time() - self.last)
+        if self.last and gap > 0:
+            time.sleep(gap)
+        self.last = time.time()
+        self.lookups += 1
+        try:
+            data = json.loads(http_get(f"{ITUNES}/{path}?{urllib.parse.urlencode(params)}").decode("utf-8"))
+            self.failures = 0
+            return data
+        except Exception as e:
+            self.failures += 1
+            if self.failures == 3:
+                warn(f"could not reach the iTunes Search API ({e}); song covers will be added on a later build")
+            return None
+
+    @staticmethod
+    def _pick(results, title, artist):
+        songs = [r for r in results if r.get("kind") == "song" and r.get("trackName")]
+        if not songs:
+            return None
+        nt, na = norm(title), norm(artist)
+
+        def score(r):
+            tn, an = norm(r.get("trackName")), norm(r.get("artistName"))
+            sc = 0
+            if tn == nt:
+                sc += 4
+            elif nt and (tn.startswith(nt) or nt.startswith(tn)):
+                sc += 2
+            if na and (na == an or na in an or an in na):
+                sc += 5
+            return sc
+        best = max(songs, key=score)
+        if na and score(best) < 5:
+            return None          # the artist was named but never matched: better nothing than a wrong cover
+        if not na and score(best) < 2:
+            return None
+        return best
+
+    @staticmethod
+    def _shape(r):
+        art = str(r.get("artworkUrl100") or "")
+        return {
+            "title": r.get("trackName") or "",
+            "artist": r.get("artistName") or "",
+            "album": r.get("collectionName") or "",
+            "year": str(r.get("releaseDate") or "")[:4],
+            "art": re.sub(r"/\d+x\d+(bb)?\.(jpg|png|webp)$", r"/600x600bb.jpg", art) if art else "",
+            "preview": r.get("previewUrl") or "",
+            "apple": r.get("trackViewUrl") or "",
+        }
+
+    def resolve(self, song, song_id=None):
+        key = f"id:{song_id}" if song_id else "q:" + norm(song)
+        hit = self.cache.get(key)
+        if hit and (hit.get("r") or time.time() - hit.get("t", 0) < MISS_TTL):
+            return hit.get("r")
+        if self.lookups >= MAX_LOOKUPS:
+            self.waiting += 1
+            return hit.get("r") if hit else None
+        title, artist = split_song(song)
+        data = pick = None
+        if song_id:
+            data = self._json("lookup", {"id": song_id, "entity": "song"})
+            pick = next((r for r in (data or {}).get("results", []) if r.get("kind") == "song"), None) if data else None
+        if not pick:
+            data = self._json("search", {"term": f"{title} {artist}".strip(), "media": "music", "entity": "song", "limit": 15})
+            pick = self._pick((data or {}).get("results", []), title, artist) if data else None
+        if data is None:
+            return hit.get("r") if hit else None
+        result = self._shape(pick) if pick else None
+        self.cache[key] = {"t": int(time.time()), "r": result}
+        return result
+
+    def cover(self, url):
+        """Copy the cover into the site so pages never depend on Apple's image servers."""
+        if not url:
+            return ""
+        name = h8(url) + ".jpg"
+        cached = COVER_CACHE / name
+        if not cached.exists():
+            try:
+                raw = http_get(url, timeout=15)
+                COVER_CACHE.mkdir(parents=True, exist_ok=True)
+                from io import BytesIO
+                with Image.open(BytesIO(raw)) as im:
+                    im = im.convert("RGB")
+                    im.thumbnail((600, 600), Image.LANCZOS)
+                    im.save(cached, "JPEG", quality=86, optimize=True)
+            except Exception:
+                return url
+        (IMG / "covers").mkdir(exist_ok=True)
+        shutil.copy2(cached, IMG / "covers" / name)
+        return f"img/covers/{name}"
+
+    def apply(self, works):
+        for w in works:
+            if not w.get("song"):
+                continue
+            r = self.resolve(w["song"], w.get("_songId"))
+            if not r:
+                self.missing += 1
+                continue
+            self.found += 1
+            w["music"] = {k: v for k, v in {
+                "title": r["title"], "artist": r["artist"], "album": r["album"], "year": r["year"],
+                "cover": self.cover(r["art"]), "preview": r["preview"], "apple": r["apple"],
+            }.items() if v}
+        try:
+            CACHE.mkdir(exist_ok=True)
+            MUSIC_CACHE.write_text(json.dumps(self.cache, ensure_ascii=False, indent=1), encoding="utf-8")
+        except Exception:
+            pass
+        if self.found or self.missing:
+            msg = f"Songs: {self.found} matched"
+            if self.missing:
+                msg += f", {self.missing} not found or not looked up yet"
+            if self.waiting:
+                msg += f" ({self.waiting} will be looked up on the next build)"
+            print(msg)
+
 
 def main():
     site = load_json(ROOT / "site.json")
@@ -479,6 +651,7 @@ def main():
     # "All works": newest first; pieces added together keep their collection order.
     works.sort(key=lambda w: (position.get(w["series"], 10**6), w["rank"]))
     works.sort(key=lambda w: w["_date"][:10], reverse=True)
+    Music().apply(works)
 
     featured = []
     for ref in site.get("featured", []) or []:

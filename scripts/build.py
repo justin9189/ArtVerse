@@ -574,11 +574,42 @@ class Music:
         shutil.copy2(cached, IMG / "covers" / name)
         return f"img/covers/{name}"
 
-    def apply(self, works):
+    def album(self, album_id):
+        """All songs on an Apple Music album, from the link a collection uses as its playlist."""
+        key = f"album:{album_id}"
+        hit = self.cache.get(key)
+        if hit and (hit.get("r") or time.time() - hit.get("t", 0) < MISS_TTL):
+            return hit.get("r") or []
+        if self.lookups >= MAX_LOOKUPS:
+            return (hit or {}).get("r") or []
+        data = self._json("lookup", {"id": album_id, "entity": "song", "limit": 200})
+        if data is None:
+            return (hit or {}).get("r") or []
+        tracks = [self._shape(r) for r in data.get("results", []) if r.get("kind") == "song"]
+        self.cache[key] = {"t": int(time.time()), "r": tracks}
+        return tracks
+
+    def from_albums(self, series, works):
+        """Pieces named after a song on their collection's album get that song automatically."""
+        for s in series:
+            m = re.search(r"music\.apple\.com/.*?/album/(?:[^/?#]+/)?(\d+)", s.get("playlist") or "")
+            if not m:
+                continue
+            tracks = {norm(t["title"]): t for t in self.album(m.group(1))}
+            for w in works:
+                if w.get("series") != s["id"] or w.get("song"):
+                    continue
+                t = tracks.get(norm(w.get("title")))
+                if t:
+                    w["song"] = f'{t["title"]} — {t["artist"]}'
+                    w["_track"] = t
+
+    def apply(self, works, series=()):
+        self.from_albums(series, works)
         for w in works:
             if not w.get("song"):
                 continue
-            r = self.resolve(w["song"], w.get("_songId"))
+            r = w.get("_track") or self.resolve(w["song"], w.get("_songId"))
             if not r:
                 self.missing += 1
                 continue
@@ -651,7 +682,7 @@ def main():
     # "All works": newest first; pieces added together keep their collection order.
     works.sort(key=lambda w: (position.get(w["series"], 10**6), w["rank"]))
     works.sort(key=lambda w: w["_date"][:10], reverse=True)
-    Music().apply(works)
+    Music().apply(works, series)
 
     featured = []
     for ref in site.get("featured", []) or []:

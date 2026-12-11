@@ -360,6 +360,10 @@ footer a:hover,footer button:hover{color:var(--ink)}
 .sound-side{display:flex;flex-direction:column;align-items:flex-end;gap:18px}
 @media (max-width:900px){.trk{grid-template-columns:34px 72px minmax(0,1fr) auto}.drawn{display:none}.cov{width:72px;height:72px}}
 @media (max-width:640px){.trk{grid-template-columns:64px minmax(0,1fr) auto;gap:22px}.trk .n{display:none}.cov{width:64px;height:64px}.ext{display:none}.sound-side{align-items:flex-start}.fan{display:none}}
+.embed{margin-top:clamp(36px,5vw,56px);max-width:820px;border-radius:14px;overflow:hidden;background:rgba(233,228,216,.03);box-shadow:0 0 0 1px var(--line),0 40px 100px -50px rgba(0,0,0,.9)}
+.embed iframe{display:block;width:100%;border:0;background:transparent}
+.embed-l{display:block;margin-top:clamp(36px,5vw,56px);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.embed-l+.embed{margin-top:14px}
 .lb-song{display:flex;align-items:center;gap:12px;margin-top:14px;max-width:100%}
 .lb-song[hidden]{display:none}
 .lb-song .song{margin-top:0}
@@ -904,6 +908,35 @@ function plate(w,ws,n){
 const plates=new Set();let plRaf=0;
 function platePar(){plRaf=0;plates.forEach(el=>{if(!el.isConnected){plates.delete(el);return;}const r=el.getBoundingClientRect();if(r.bottom<0||r.top>innerHeight)return;const k=(r.top+r.height/2-innerHeight/2)/innerHeight;const bg=el.firstChild;if(bg&&bg.classList.contains('plate-bg'))bg.style.transform='translate3d(0,'+(k*-60).toFixed(1)+'px,0)';});}
 if(!reduce)addEventListener('scroll',()=>{if(!plRaf&&plates.size)plRaf=requestAnimationFrame(platePar);},{passive:true});
+/* A playlist, album or song link from Apple Music, Spotify or YouTube, as an embedded player */
+function embedOf(u){
+  u=safeUrl(u);if(!u)return null;let x;try{x=new URL(u);}catch(e){return null;}
+  const host=x.hostname.replace(/^www\./,'');
+  if(host==='music.apple.com'){
+    const song=/\/song\//.test(x.pathname),album=/\/album\//.test(x.pathname),pl=/\/playlist\//.test(x.pathname);
+    if(!song&&!album&&!pl)return null;
+    if(album)x.searchParams.delete('i');
+    return {src:'https://embed.music.apple.com'+x.pathname+x.search,h:song?175:450,kind:song?'song':album?'album':'playlist',
+      sandbox:'allow-forms allow-popups allow-same-origin allow-scripts allow-storage-access-by-user-activation allow-top-navigation-by-user-activation'};
+  }
+  if(host==='open.spotify.com'){
+    const m=/^\/(?:intl-[a-z-]+\/)?(track|album|playlist|artist|episode|show)\/([A-Za-z0-9]+)/.exec(x.pathname);
+    if(!m)return null;
+    return {src:'https://open.spotify.com/embed/'+m[1]+'/'+m[2]+'?utm_source=generator&theme=0',h:m[1]==='track'||m[1]==='episode'?152:452,kind:m[1]==='track'?'song':m[1]};
+  }
+  if(host==='youtube.com'||host==='music.youtube.com'||host==='youtu.be'||host==='m.youtube.com'){
+    const list=x.searchParams.get('list'),v=host==='youtu.be'?x.pathname.slice(1):x.searchParams.get('v');
+    if(list)return {src:'https://www.youtube-nocookie.com/embed/videoseries?list='+encodeURIComponent(list),ratio:true,kind:'playlist'};
+    if(v)return {src:'https://www.youtube-nocookie.com/embed/'+encodeURIComponent(v),ratio:true,kind:'song'};
+  }
+  return null;
+}
+function embedPlayer(e,label){
+  const f=h('iframe',{src:e.src,title:label,loading:'lazy',allow:'autoplay *; encrypted-media *; clipboard-write; fullscreen; picture-in-picture',allowfullscreen:true,
+    referrerpolicy:'strict-origin-when-cross-origin',style:e.ratio?'aspect-ratio:16/9;height:auto':'height:'+e.h+'px'});
+  if(e.sandbox)f.setAttribute('sandbox',e.sandbox);
+  return h('div',{class:'embed'},f);
+}
 function soundtrack(c,ws){
   const list=ws.filter(w=>w.song);
   const pl=safeUrl(c.playlist);
@@ -929,13 +962,16 @@ function soundtrack(c,ws){
   });
   const covers=list.map(w=>w.music&&w.music.cover).filter(Boolean).filter((x,i,a)=>a.indexOf(x)===i).slice(0,5);
   const who=[...new Set(list.map(w=>songParts(w)[1]).filter(Boolean))];
-  const blurb=list.length?(list.length===1?'The song behind this piece':'The '+list.length+' songs behind these pieces')+(who.length&&who.length<=3?', by '+who.join(', ').replace(/, ([^,]*)$/,' and $1'):'')+'.':'Music for this collection.';
+  const emb=embedOf(c.playlist);
+  const blurb=list.length?(list.length===1?'The song behind this piece':'The '+list.length+' songs behind these pieces')+(who.length&&who.length<=3?', by '+who.join(', ').replace(/, ([^,]*)$/,' and $1'):'')+'.':emb?'Listen to the '+emb.kind+' that goes with this collection.':'Music for this collection.';
   return h('section',{class:'sound'},
     h('div',{class:'sound-head'},
       h('div',{},h('h2',{},'Soundtrack'),h('p',{},blurb)),
       h('div',{class:'sound-side'},covers.length>1?h('div',{class:'fan','aria-hidden':'true'},covers.map(u=>h('img',{src:u,alt:''}))):null,
         pl?h('a',{class:'pl',href:pl,target:'_blank',rel:'noopener noreferrer'},eqBars(),'Play the playlist'):null)),
-    list.length?h('ol',{class:'tracks'},rows):null);
+    list.length?h('ol',{class:'tracks'},rows):null,
+    emb&&list.length?h('span',{class:'embed-l'},'The full '+emb.kind):null,
+    emb?embedPlayer(emb,c.name+' '+emb.kind):null);
 }
 function renderCollection(c){
   const i=SERIES.indexOf(c),ws=inSeries(c.id);

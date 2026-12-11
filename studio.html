@@ -141,6 +141,19 @@ label.f>span{font-size:13px;color:var(--mute)}
 .mres b{display:block;font-weight:400;font-size:14px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mres small{display:block;font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mres p{font-size:13px;color:var(--mute);margin:0;padding:4px 2px}
+.bulk{display:grid;gap:2px;margin-top:14px;max-height:56svh;overflow:auto}
+.brow{display:grid;grid-template-columns:22px 40px minmax(0,.9fr) 16px 40px minmax(0,1.3fr) 64px;gap:10px;align-items:center;padding:8px 6px;border-radius:10px}
+.brow:hover{background:rgba(233,228,216,.03)}
+.brow img{width:40px;height:40px;border-radius:4px;object-fit:cover;background:var(--deep)}
+.brow .wt{font-family:var(--serif);font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brow .ar{color:var(--dim);font-size:13px}
+.brow .sg b{display:block;font-weight:400;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brow .sg small{display:block;font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brow .sg.none{color:var(--dim);font-size:13px}
+.brow.off .sg,.brow.off img.cv{opacity:.35}
+.brow input{width:16px;height:16px;accent-color:#C8B37E}
+@media (max-width:640px){.brow{grid-template-columns:22px 40px minmax(0,1fr) 56px}.brow .wt,.brow .ar,.brow img.at{display:none}}
+.modal.wide.xl{width:min(860px,100%)}
 .portrait-f{display:flex;align-items:center;gap:18px;margin-bottom:18px}
 .portrait-f .pic{width:92px;height:115px;border-radius:999px 999px 8px 8px;overflow:hidden;background:var(--deep);border:1px solid var(--line);flex:none;display:grid;place-items:center;color:var(--dim);font-size:12px}
 .portrait-f .pic img{width:100%;height:100%;object-fit:cover}
@@ -614,7 +627,7 @@ function renderEditor(c){
           h('textarea',{placeholder:'What inspired this series, how you made it, what it means to you (optional)',rows:'5',oninput:e=>{c.story=e.target.value;change('edited a collection story');}},c.story||'')),
         h('label',{class:'f ed-story ed-playlist'},h('span',{},'Playlist link',h('em',{},'Optional. A Spotify, Apple Music or YouTube playlist for this collection’s soundtrack.')),
           h('input',{value:c.playlist||'',placeholder:'https://open.spotify.com/playlist/…',oninput:e=>{c.playlist=e.target.value;change('edited a collection playlist');}})),
-        h('div',{class:'ed-meta'},h('span',{},plural(works.length,'work','works')),c.slug?h('span',{},'Folder art/'+c.slug):h('span',{},'New, created when you publish'))),
+        h('div',{class:'ed-meta'},h('button',{class:'btn ghost sm',type:'button',onclick:()=>findSongs(c)},'♪ Find songs'),h('span',{},plural(works.length,'work','works')),c.slug?h('span',{},'Folder art/'+c.slug):h('span',{},'New, created when you publish'))),
       h('button',{class:'btn danger sm',onclick:()=>deleteCollection(c)},'Delete collection'))
     :h('div',{class:'ed-head'},h('div',{},h('h2',{class:'ph2'},'Uncategorized'),h('p',{class:'muted'},'Artwork placed directly in the art folder. Open a piece and choose a collection to move it.')));
   const input=h('input',{type:'file',multiple:true,accept:'image/*,video/mp4,video/webm',hidden:true,onchange:()=>{addFiles(c,input.files);input.value='';}});
@@ -670,6 +683,74 @@ function itunesSearch(term){
     sc.src='https://itunes.apple.com/search?media=music&entity=song&limit=10&term='+encodeURIComponent(term)+'&callback='+cb;
     document.head.append(sc);
   });
+}
+const snorm=t=>String(t||'').normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\(.*?\)|\[.*?\]/g,' ').replace(/\b(feat|ft)\b.*$/,' ').replace(/[^a-z0-9]+/g,' ').trim();
+function songScore(r,title,artist){
+  const tn=snorm(r.trackName),an=snorm(r.artistName),nt=snorm(title),na=snorm(artist);
+  let sc=0;if(tn===nt)sc+=4;else if(nt&&(tn.startsWith(nt)||nt.startsWith(tn)))sc+=2;
+  if(na&&(an===na||an.includes(na)||na.includes(an)))sc+=5;
+  if(/karaoke|instrumental|tribute|cover|remix|sped up|slowed/i.test(r.trackName+' '+r.collectionName+' '+r.artistName))sc-=3;
+  return sc;
+}
+/* Suggest a song for every piece in a collection, from its title */
+function findSongs(c){
+  const all=c.works.slice();
+  const rows=all.map(w=>({w,opts:[],i:0,on:false,el:null,done:false}));
+  const hint=h('input',{placeholder:'Artist (optional), for example Ariana Grande',value:c.songHint||''});
+  const onlyNew=h('input',{type:'checkbox',checked:true});
+  const list=h('div',{class:'bulk'});
+  const status=h('p',{class:'hint',style:'margin:10px 0 0'},'');
+  let runId=0;
+  const draw=r=>{
+    const o=r.opts[r.i];
+    const box=h('input',{type:'checkbox',checked:r.on&&!!o,disabled:!o,'aria-label':'Use this song',onchange:e=>{r.on=e.target.checked;r.el.classList.toggle('off',!r.on);}});
+    const el=h('div',{class:'brow'+(r.on&&o?'':' off')},box,
+      (()=>{const t=thumbImg(r.w);t.classList.add('at');return t;})(),h('span',{class:'wt'},r.w.title||'Untitled'),h('span',{class:'ar'},'→'),
+      o&&o.artworkUrl100?h('img',{class:'cv',src:o.artworkUrl100,alt:''}):h('img',{class:'cv',alt:''}),
+      o?h('span',{class:'sg'},h('b',{},o.trackName),h('small',{},[o.artistName,o.collectionName].filter(Boolean).join(' · '))):h('span',{class:'sg none'},r.done?'No match found':(r.w.song&&!r.searched?'Current: '+r.w.song:'Searching…')),
+      r.opts.length>1?h('button',{class:'btn ghost sm',type:'button',title:'Show the next suggestion',onclick:()=>{r.i=(r.i+1)%r.opts.length;r.on=true;draw(r);}},'Next'):h('span'));
+    if(r.el)r.el.replaceWith(el);else list.append(el);
+    r.el=el;
+  };
+  const visible=()=>rows.filter(r=>!(onlyNew.checked&&r.w.song));
+  const drawAll=()=>{list.replaceChildren();rows.forEach(r=>{r.el=null;});visible().forEach(draw);};
+  async function run(){
+    const my=++runId,artist=hint.value.trim();c.songHint=artist;
+    const todo=visible();
+    let n=0;
+    for(const r of todo){
+      if(my!==runId)return;
+      r.opts=[];r.i=0;r.on=false;r.done=false;r.searched=true;draw(r);
+      status.textContent='Searching '+(++n)+' of '+todo.length+'…';
+      try{
+        const res=(await itunesSearch(((r.w.title||'')+' '+artist).trim())).filter(x=>x.kind==='song'&&x.trackName);
+        res.sort((a,b)=>songScore(b,r.w.title,artist)-songScore(a,r.w.title,artist));
+        r.opts=res.slice(0,6);
+        const best=r.opts[0];
+        r.on=!!best&&songScore(best,r.w.title,artist)>=(artist?9:4);
+      }catch(e){status.textContent='Apple Music stopped answering. Wait a minute, then select Search again.';r.done=true;draw(r);return;}
+      r.done=true;draw(r);
+      await new Promise(z=>setTimeout(z,450));
+    }
+    if(my===runId)status.textContent='Checked pieces will get the song shown. Use Next to see other versions, or uncheck a wrong match.';
+  }
+  onlyNew.addEventListener('change',()=>{drawAll();});
+  hint.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();run();}});
+  const m=modal('Find songs',h('div',{},
+      h('p',{class:'muted',style:'margin:0 0 12px'},'Each piece is matched to a song with the same title on Apple Music. Adding the artist makes the matches much better.'),
+      h('div',{class:'songrow'},hint,h('button',{class:'btn ghost sm',type:'button',onclick:run},'Search')),
+      h('label',{class:'check',style:'margin-top:10px'},onlyNew,'Only pieces without a song'),
+      list,status),
+    [h('button',{class:'btn ghost',onclick:()=>{runId++;m.close();}},'Cancel'),
+     h('button',{class:'btn gold',onclick:()=>{
+       let k=0;
+       rows.forEach(r=>{const o=r.opts[r.i];if(r.on&&o){r.w.song=o.trackName+' — '+o.artistName;r.w.songId=String(o.trackId);r.w.songUrl='';k++;}});
+       runId++;m.close();
+       if(k){change('added '+plural(k,'song','songs'));render();toast('Added '+plural(k,'song','songs')+'. Select Publish to put them on the site.',false,5000);}
+     }},'Add songs')],true,()=>{runId++;});
+  m.box.classList.add('xl');
+  drawAll();
+  if(visible().length)run();else status.textContent='Every piece already has a song. Uncheck “Only pieces without a song” to look again.';
 }
 function openDetail(c,w){
   const title=h('input',{value:w.title,maxlength:'120'});

@@ -35,7 +35,8 @@
 | 改系列名字或介绍 | 点进系列,直接在大标题和介绍上修改 |
 | 写系列故事 | 点进系列,在 **Story** 框里写。段落之间空一行;某一段以 `>` 开头会变成大号引言 |
 | 给作品配歌 | 打开 **Artwork details**,在 **Song** 里输入歌名,点 **Find**,从 Apple Music 的搜索结果里点选正确的那首(会自动填成 `歌名 — 歌手`)。也可以不点 Find 直接手写,网站会按名字去找。想让听歌按钮跳到 Spotify 或 YouTube,就把链接贴进 **Song link**。作品卡片上会出现 ♪ 标记 |
-| 系列歌单 | 点进系列,在 **Playlist link** 里贴一个歌单链接(可选) |
+| 一次给整个系列配歌 | 点进系列,点 **♪ Find songs**。每件作品会按标题去 Apple Music 搜同名的歌;上面填上歌手(比如 `Ariana Grande`)再点 **Search**,准确很多。勾选正确的,不对的点 **Next** 换一个版本或取消勾选,最后点 **Add songs** |
+| 系列歌单 | 点进系列,在 **Playlist link** 里贴 Apple Music、Spotify 或 YouTube 的歌单、专辑或单曲链接,系列页会直接嵌入播放器。如果贴的是 Apple Music **专辑**链接,作品名和专辑里某首歌同名时会自动配上那首歌 |
 | 整幅大图 | 打开 **Artwork details**,勾选 **Show full width on the collection page**,作品卡片上会出现 “Plate” 标记 |
 | 调整系列顺序 | 鼠标移到左侧系列上,点上下箭头 |
 | 上传作品 | 点进系列,点 **Add artwork** 或把图片拖进去,可以一次选很多张 |

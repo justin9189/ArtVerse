@@ -162,6 +162,12 @@ def process(f, meta, series_id, medium):
     }
     if meta.get("wide"):
         work["wide"] = True
+    song = str(meta.get("song") or "").strip()
+    if song:
+        work["song"] = song
+        link = str(meta.get("songUrl") or "").strip()
+        if link:
+            work["songUrl"] = link
     try:
         if ext in VIDEO:
             shutil.copy2(f, IMG / (wid + ext))
@@ -403,6 +409,26 @@ def share_meta(site, url, image_version):
     return "\n".join(tags)
 
 
+def portrait_image(site):
+    """The artist portrait from site.json, resized for the About section."""
+    ref = str(site.get("portrait") or "").strip().lstrip("/")
+    if not ref:
+        return None
+    src = (ROOT / ref).resolve()
+    if ROOT not in src.parents or not src.is_file():
+        warn(f'portrait "{ref}" in site.json was not found')
+        return None
+    try:
+        with Image.open(src) as im:
+            im = ImageOps.exif_transpose(im).convert("RGB")
+            w, h = save_webp(im, 1400, IMG / "portrait.webp", 88)
+        tag = hashlib.sha1((IMG / "portrait.webp").read_bytes()).hexdigest()[:8]
+        return {"portrait": f"img/portrait.webp?v={tag}", "portraitW": w, "portraitH": h}
+    except Exception as e:
+        warn(f"could not read the portrait {ref} ({e})")
+        return None
+
+
 def main():
     site = load_json(ROOT / "site.json")
     medium = site.get("defaultMedium") or "Procreate"
@@ -431,6 +457,7 @@ def main():
                 "name": str(info.get("name") or name or d.name),
                 "desc": str(info.get("description", "")),
                 "story": str(info.get("story") or "").strip() or None,
+                "playlist": str(info.get("playlist") or "").strip() or None,
                 "_order": order if isinstance(order, (int, float)) else 10_000,
             }
             cover = info.get("cover")
@@ -466,7 +493,21 @@ def main():
     def clean(d):
         return {k: v for k, v in d.items() if not k.startswith("_") and v is not None}
 
-    public_site = {k: site[k] for k in ("name", "tagline", "bio", "email", "links", "accent") if k in site}
+    public_site = {k: site[k] for k in ("name", "tagline", "bio", "email", "links", "accent", "statement", "location") if k in site}
+    tools = site.get("tools")
+    if isinstance(tools, str):
+        tools = [t.strip() for t in tools.split(",")]
+    if isinstance(tools, list):
+        public_site["tools"] = [str(t).strip() for t in tools if str(t).strip()]
+    timeline = []
+    for row in site.get("timeline") or []:
+        if isinstance(row, dict) and str(row.get("text") or "").strip():
+            timeline.append({"year": str(row.get("year") or "").strip(), "text": str(row["text"]).strip()})
+    if timeline:
+        public_site["timeline"] = timeline
+    portrait = portrait_image(site)
+    if portrait:
+        public_site.update(portrait)
     data = {"site": public_site, "series": [clean(s) for s in series],
             "works": [clean(w) for w in works], "featured": featured}
 

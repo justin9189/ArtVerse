@@ -730,6 +730,16 @@ def main():
         warn(f"could not draw the link-preview picture ({e})")
     page = page.replace("<!-- share-meta -->", share_meta(site, url if version else "", version), 1)
     (OUT / "index.html").write_text(page, encoding="utf-8")
+
+    nf = ROOT / "404.html"
+    if nf.exists():   # the "Lost in space" page GitHub Pages shows for missing addresses
+        base = urllib.parse.urlparse(url).path if url else "/"
+        base = base if base.endswith("/") else base + "/"
+        pool = [w for w in works if w.get("thumb")]
+        picks = random.sample(pool, min(3, len(pool)))
+        cfg = {"name": site.get("name") or "Justin’s ArtVerse", "base": base, "accent": site.get("accent") or "",
+               "hasWorks": bool(works), "picks": [{"id": w["id"], "title": w["title"], "thumb": w["thumb"]} for w in picks]}
+        (OUT / "404.html").write_text(inject(nf, '<script id="nf-config" type="application/json">{}</script>', cfg), encoding="utf-8")
     (OUT / ".nojekyll").write_text("")
 
     studio = ROOT / "studio.html"

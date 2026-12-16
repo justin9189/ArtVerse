@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lost in space</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#06070A">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2306070A'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='%23C8B37E' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23E9E4D8'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant:ital,wght@0,300;0,400;1,300&family=Jost:wght@300;400&display=swap" rel="stylesheet">
+<style>
+:root{--void:#06070A;--deep:#0C0E13;--ink:#E9E4D8;--mute:#94918A;--dim:#5E5C58;--line:rgba(233,228,216,.13);--line2:rgba(233,228,216,.26);--accent:#C8B37E;
+  --serif:"Cormorant",Georgia,serif;--sans:"Jost","Avenir Next","Helvetica Neue",sans-serif;--ease:cubic-bezier(.22,.8,.18,1);color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--void);color:var(--ink);font-family:var(--sans);font-weight:300;-webkit-font-smoothing:antialiased;overflow:hidden}
+a{color:inherit}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+.haze{position:fixed;inset:0;pointer-events:none;background:radial-gradient(50% 45% at 50% 42%,rgba(64,72,110,.2),transparent 70%)}
+main{position:relative;z-index:2;min-height:100%;display:grid;place-items:center;padding:40px 24px;text-align:center}
+.orbit{position:relative;width:min(62vmin,460px);aspect-ratio:1;margin:0 auto -6vmin;animation:drift 9s ease-in-out infinite}
+@keyframes drift{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-14px) rotate(2deg)}}
+.orbit svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.spin{transform-origin:0 0;animation:turn 120s linear infinite}
+.spin2{transform-origin:0 0;animation:turn 14s linear infinite}
+@keyframes turn{to{transform:rotate(360deg)}}
+.code{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--serif);font-weight:300;font-size:min(23vmin,170px);letter-spacing:-.04em;line-height:1;color:transparent;-webkit-text-stroke:1px rgba(233,228,216,.55)}
+h1{font-family:var(--serif);font-style:italic;font-weight:300;font-size:clamp(40px,6vw,76px);line-height:1;margin:0}
+p{color:var(--mute);font-size:16px;margin:16px auto 0;max-width:34ch;line-height:1.6}
+.go{display:inline-flex;align-items:center;gap:12px;margin-top:30px;padding:13px 22px 13px 16px;border:1px solid var(--line2);border-radius:999px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;text-decoration:none;transition:border-color .4s,background .4s}
+.go:hover{border-color:var(--accent);background:rgba(233,228,216,.04)}
+.go i{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px 2px var(--accent)}
+.alt{margin-top:14px;font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+.alt a{color:var(--dim);text-decoration:none;border-bottom:1px solid var(--line);padding-bottom:2px}
+.alt a:hover{color:var(--ink)}
+.picks{margin-top:46px}
+.picks small{display:block;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-bottom:16px}
+.picks div{display:flex;justify-content:center;gap:18px}
+.picks a{display:block;width:74px;height:74px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 1px var(--line2);transition:transform .6s var(--ease),box-shadow .4s}
+.picks a:hover{transform:translateY(-4px) scale(1.06);box-shadow:0 0 0 1px var(--accent),0 0 30px -6px var(--accent)}
+.picks img{width:100%;height:100%;object-fit:cover}
+.rise{opacity:0;transform:translateY(16px);animation:rise 1.4s var(--ease) forwards}
+@keyframes rise{to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.rise{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<div class="haze" aria-hidden="true"></div>
+<main>
+  <div>
+    <div class="orbit rise" aria-hidden="true"><svg id="dial" viewBox="-100 -100 200 200"></svg><div class="code">404</div></div>
+    <h1 class="rise" style="animation-delay:.25s">Lost in space</h1>
+    <p class="rise" style="animation-delay:.4s" id="msg">The page you were looking for drifted out of the ArtVerse.</p>
+    <div class="rise" style="animation-delay:.55s"><a class="go" id="home" href="/"><i></i><span id="homeLabel">Return to the ArtVerse</span></a></div>
+    <div class="alt rise" style="animation-delay:.65s" id="alt"></div>
+    <div class="picks rise" style="animation-delay:.8s" id="picks" hidden><small>Or drift toward one of these</small><div></div></div>
+  </div>
+</main>
+<!-- scripts/build.py fills in this data block -->
+<script id="nf-config" type="application/json">{}</script>
+<script>
+(function(){
+  var cfg={};try{cfg=JSON.parse(document.getElementById('nf-config').textContent||'{}');}catch(e){}
+  var base=cfg.base||'/',name=cfg.name||'the ArtVerse';
+  if(/^#[0-9a-f]{6}$/i.test(cfg.accent||''))document.documentElement.style.setProperty('--accent',cfg.accent);
+  document.title='Lost in space | '+name;
+  document.getElementById('home').href=base;
+  document.getElementById('homeLabel').textContent='Return to '+name;
+  if(cfg.hasWorks){var a=document.createElement('a');a.href=base+'#/explore';a.textContent='or explore it in 3D';document.getElementById('alt').append(a);}
+  var picks=cfg.picks||[];
+  if(picks.length){var box=document.querySelector('#picks div');picks.forEach(function(p){var a=document.createElement('a');a.href=base+'#/w/'+p.id;a.title=p.title||'';a.setAttribute('aria-label',p.title||'Artwork');var im=document.createElement('img');im.src=base+p.thumb;im.alt='';a.append(im);box.append(a);});document.getElementById('picks').hidden=false;}
+  // dial with an orbiting moon
+  var NS='http://www.w3.org/2000/svg',svg=document.getElementById('dial');
+  function el(t,a,parent){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);(parent||svg).appendChild(e);return e;}
+  el('circle',{r:78,fill:'none',stroke:'rgba(233,228,216,.26)','stroke-width':'.3'});
+  el('circle',{r:96,fill:'none',stroke:'rgba(233,228,216,.13)','stroke-width':'.25','stroke-dasharray':'.6 2'});
+  var g=el('g',{'class':'spin'});
+  for(var d=0;d<360;d+=3){var big=d%30===0,t=(d-90)*Math.PI/180,r1=81,r2=big?88:84;el('line',{x1:(Math.cos(t)*r1).toFixed(2),y1:(Math.sin(t)*r1).toFixed(2),x2:(Math.cos(t)*r2).toFixed(2),y2:(Math.sin(t)*r2).toFixed(2),stroke:big?'#E9E4D8':'#94918A','stroke-width':big?'.4':'.2',opacity:big?'.8':'.5'},g);}
+  var g2=el('g',{'class':'spin2'});
+  el('circle',{cx:0,cy:-96,r:3.2,fill:'#E9E4D8'},g2);
+  el('circle',{cx:1.4,cy:-96.8,r:2.9,fill:'#06070A'},g2);
+  el('circle',{cx:0,cy:-78,r:1.2,fill:getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()||'#C8B37E'});
+  // a slow field of stars, with the occasional falling one
+  var cv=document.getElementById('sky'),ctx=cv.getContext('2d'),W,H,D,stars=[],reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,met=null,next=performance.now()+2500;
+  function size(){D=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;stars=[];for(var i=0;i<Math.min(500,W*H/3000);i++)stars.push({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.3+.2,t:Math.random()*6.28,v:Math.random()*.06+.01});}
+  size();addEventListener('resize',size);
+  (function frame(ts){
+    ctx.setTransform(D,0,0,D,0,0);ctx.clearRect(0,0,W,H);
+    for(var i=0;i<stars.length;i++){var s=stars[i];if(!reduce){s.x-=s.v;if(s.x<0)s.x=W;}var a=.35+.45*Math.sin(s.t+ts*.0012);ctx.fillStyle='rgba(233,228,216,'+a.toFixed(3)+')';ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,6.283);ctx.fill();}
+    if(!reduce){
+      if(!met&&ts>next)met={t0:ts,x:W*(.3+Math.random()*.7),y:H*Math.random()*.4,d:900+Math.random()*500};
+      if(met){var k=(ts-met.t0)/met.d;if(k>=1){met=null;next=ts+5000+Math.random()*9000;}else{var e=1-Math.pow(1-k,2),f=Math.sin(Math.PI*k),hx=met.x-e*W*.35,hy=met.y+e*W*.18,tx=hx+160*f,ty=hy-82*f,gr=ctx.createLinearGradient(hx,hy,tx,ty);gr.addColorStop(0,'rgba(255,250,240,'+(.9*f).toFixed(3)+')');gr.addColorStop(1,'rgba(255,250,240,0)');ctx.strokeStyle=gr;ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(tx,ty);ctx.stroke();}}
+    }
+    requestAnimationFrame(frame);
+  })(0);
+})();
+</script>
+</body>
+</html>

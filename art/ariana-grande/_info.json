@@ -9,7 +9,9 @@
     "artwork-7izc.jpg",
     "artwork-k3rt.jpg",
     "artwork-25f8.jpg",
-    "artwork-mhtt.jpg"
+    "artwork-mhtt.jpg",
+    "artwork-cj2y.jpg",
+    "artwork-ajg5.jpg"
   ],
   "works": {
     "artwork-ufhj.jpg": {
@@ -38,6 +40,14 @@
     },
     "artwork-mhtt.jpg": {
       "title": "Petal",
+      "year": "2026"
+    },
+    "artwork-cj2y.jpg": {
+      "title": "Swarovski ",
+      "year": "2026"
+    },
+    "artwork-ajg5.jpg": {
+      "title": "Honey Avenue",
       "year": "2026"
     }
   }

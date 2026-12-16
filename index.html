@@ -504,8 +504,7 @@ html.showing:not(.sh-awake) .cur{opacity:0!important}
 .rv.in .mw>span{transform:none}
 /* stardust and magnetic buttons */
 #dust{position:fixed;inset:0;width:100%;height:100%;z-index:299;pointer-events:none}
-.mag{transition:translate .55s var(--ease)}
-.mag.pull{transition:translate .16s linear}
+.mag{transition:translate .35s cubic-bezier(.2,.7,.2,1)}
 /* smooth scroll: a whisper of stretch while moving fast */
 .gal,.const,.tracks{transform:skewY(var(--sk,0deg));transform-origin:50% 0}
 @media (prefers-reduced-motion: reduce){.item{transform:none}.mw>span{transform:none}}
@@ -1702,23 +1701,20 @@ function revealHeads(){
 /* ---------- magnetic buttons ---------- */
 (function magnet(){
   if(reduce||!matchMedia('(hover:hover) and (pointer:fine)').matches)return;
-  const SEL='.explore-cta,.nav ul a,.mark,.swatch,.play,.cplay,.pl,.ext,.lb-x,.lb-p,.lb-n,.hud-x,.sh-ctl button,.back,footer a,footer button,.wish .x,.tilt-btn,.go';
-  let cur=null;
-  function release(){if(!cur)return;cur.classList.remove('pull');cur.style.translate='';cur=null;}
+  // only round icon buttons lean towards the cursor; text links stay put
+  const SEL='.lb-x,.lb-p,.lb-n,.hud-x,.play,.cplay,.wish .x,.sh-ctl button,.tilt-btn';
+  let cur=null,box=null;
+  function release(){if(!cur)return;cur.style.translate='';cur=null;box=null;}
   addEventListener('pointermove',e=>{
     if(e.pointerType!=='mouse')return;
     const t=e.target.closest&&e.target.closest(SEL);
-    let el=t;
-    if(!el){
-      // within a few pixels of a button still counts, so the pull starts just before you arrive
-      if(cur){const r=cur.getBoundingClientRect();if(e.clientX>r.left-24&&e.clientX<r.right+24&&e.clientY>r.top-24&&e.clientY<r.bottom+24)el=cur;}
-    }
-    if(!el){release();return;}
-    if(el!==cur){release();cur=el;el.classList.add('mag','pull');}
-    const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
-    const k=el.matches('.nav ul a,footer a,footer button,.back,.mark')?.22:.32,max=el.matches('.nav ul a,footer a,footer button,.back,.mark')?6:12;
-    const dx=Math.max(-max,Math.min(max,(e.clientX-cx)*k)),dy=Math.max(-max,Math.min(max,(e.clientY-cy)*k));
-    el.style.translate=dx.toFixed(1)+'px '+dy.toFixed(1)+'px';
+    if(t&&t!==cur){release();cur=t;cur.classList.add('mag');cur.style.translate='';box=cur.getBoundingClientRect();}
+    if(!cur)return;
+    // the hit area is measured once, before the button moves, so it never slides out from under the cursor
+    const cx=box.left+box.width/2,cy=box.top+box.height/2,rx=box.width/2+10,ry=box.height/2+10;
+    const ux=(e.clientX-cx)/rx,uy=(e.clientY-cy)/ry;
+    if(Math.abs(ux)>1||Math.abs(uy)>1){release();return;}
+    cur.style.translate=(ux*4).toFixed(1)+'px '+(uy*4).toFixed(1)+'px';
   },{passive:true});
   document.addEventListener('pointerleave',release);
   addEventListener('scroll',release,{passive:true});

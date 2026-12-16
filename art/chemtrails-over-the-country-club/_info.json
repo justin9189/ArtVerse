@@ -21,7 +21,8 @@
     "artwork-zt6j.jpg",
     "artwork-sr75.jpg",
     "artwork-w7is.jpg",
-    "artwork-zbix.jpg"
+    "artwork-zbix.jpg",
+    "artwork-3un4.jpg"
   ],
   "works": {
     "artwork-gd98.jpg": {
@@ -90,6 +91,10 @@
     },
     "artwork-zbix.jpg": {
       "title": "Less Than a Lover",
+      "year": "2026"
+    },
+    "artwork-3un4.jpg": {
+      "title": "University of Washington",
       "year": "2026"
     }
   }

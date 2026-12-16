@@ -1,0 +1,29 @@
+{
+  "name": "Lonely Eye",
+  "description": "She has those lonely eyes. I only know cuz I have them too.",
+  "order": 4,
+  "sequence": [
+    "artwork-7v3q.jpg",
+    "artwork-74vs.jpg",
+    "artwork-74uz.jpg",
+    "artwork-gg5e.jpg"
+  ],
+  "works": {
+    "artwork-7v3q.jpg": {
+      "title": "01",
+      "year": "2026"
+    },
+    "artwork-74vs.jpg": {
+      "title": "02",
+      "year": "2026"
+    },
+    "artwork-74uz.jpg": {
+      "title": "03",
+      "year": "2026"
+    },
+    "artwork-gg5e.jpg": {
+      "title": "04",
+      "year": "2026"
+    }
+  }
+}

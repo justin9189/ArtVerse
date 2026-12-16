@@ -1,0 +1,109 @@
+{
+  "name": "Silhouette",
+  "description": "The last glimpse is like a petal on a black bough.",
+  "order": 5,
+  "sequence": [
+    "artwork-5q2t.jpg",
+    "artwork-2t2z.jpg",
+    "artwork-vzn3.jpg",
+    "artwork-ep8n.jpg",
+    "artwork-gz3c.jpg",
+    "artwork-6cxx.jpg",
+    "artwork-rsvf.jpg",
+    "artwork-a9k9.jpg",
+    "artwork-3jix.jpg",
+    "artwork-qfzx.jpg",
+    "artwork-q3y8.jpg",
+    "artwork-57tp.jpg",
+    "artwork-x36a.jpg",
+    "artwork-k85u.jpg",
+    "artwork-ka8v.jpg",
+    "artwork-wgrj.jpg",
+    "artwork-pr8a.jpg",
+    "artwork-q7jk.jpg",
+    "artwork-bb2h.jpg",
+    "artwork-sv6t.jpg"
+  ],
+  "works": {
+    "artwork-5q2t.jpg": {
+      "title": "浅粉红",
+      "year": "2026"
+    },
+    "artwork-2t2z.jpg": {
+      "title": "Hailey",
+      "year": "2026"
+    },
+    "artwork-vzn3.jpg": {
+      "title": "New Romantics",
+      "year": "2026"
+    },
+    "artwork-ep8n.jpg": {
+      "title": "Sometimes",
+      "year": "2026"
+    },
+    "artwork-gz3c.jpg": {
+      "title": "Curse",
+      "year": "2026"
+    },
+    "artwork-6cxx.jpg": {
+      "title": "Camera",
+      "year": "2026"
+    },
+    "artwork-rsvf.jpg": {
+      "title": "Drifting",
+      "year": "2026"
+    },
+    "artwork-a9k9.jpg": {
+      "title": "Allergy",
+      "year": "2026"
+    },
+    "artwork-3jix.jpg": {
+      "title": "Dotted Line",
+      "year": "2026"
+    },
+    "artwork-qfzx.jpg": {
+      "title": "Upward Spiral ",
+      "year": "2026"
+    },
+    "artwork-q3y8.jpg": {
+      "title": "Dotted Line",
+      "year": "2026"
+    },
+    "artwork-57tp.jpg": {
+      "title": "Things You Do",
+      "year": "2026"
+    },
+    "artwork-x36a.jpg": {
+      "title": "Figure",
+      "year": "2026"
+    },
+    "artwork-k85u.jpg": {
+      "title": "Stateside",
+      "year": "2026"
+    },
+    "artwork-ka8v.jpg": {
+      "title": "The A Team",
+      "year": "2026"
+    },
+    "artwork-wgrj.jpg": {
+      "title": "Fortnight",
+      "year": "2026"
+    },
+    "artwork-pr8a.jpg": {
+      "title": "Supernatural ",
+      "year": "2026"
+    },
+    "artwork-q7jk.jpg": {
+      "title": "Celine",
+      "year": "2026"
+    },
+    "artwork-bb2h.jpg": {
+      "title": "Blue, Pink, And?",
+      "year": "2026"
+    },
+    "artwork-sv6t.jpg": {
+      "title": "Charlotte",
+      "year": "2026"
+    }
+  }
+}

@@ -97,6 +97,13 @@
 - **展览模式**:页脚的 **Exhibition mode**,或系列页的 **▶ Play as an exhibition**,会全屏自动播放作品(每幅约 9 秒,镜头缓慢推近,画面交叉淡入),并保持屏幕常亮,适合在 iPad 或电视上展示。空格暂停,左右键切换,`F` 全屏,`Esc` 退出;手机上左右滑切换。链接 `…/ArtVerse/#/show` 可以直接打开。
 - **404 页**:访问不存在的地址时,会显示 "Lost in space" 页面,带回首页的按钮和三幅随机作品。模板是仓库根目录的 `404.html`。
 
+## 七、使用自己的域名
+
+1. 在仓库根目录建一个名为 `CNAME` 的文件(没有扩展名),里面只写一行域名,例如 `justinartverse.com`,然后提交并推送。构建脚本会把它放进网站,分享预览图、404 页和 canonical 地址也会自动改用这个域名。
+2. GitHub 仓库 Settings → Pages → Custom domain 填同一个域名,点 Save。
+3. 在 Cloudflare 的 DNS 里加 4 条 A 记录(`@` → `185.199.108.153`、`185.199.109.153`、`185.199.110.153`、`185.199.111.153`)和 1 条 CNAME(`www` → `justin9189.github.io`),代理状态都选 **DNS only**(灰色云朵)。
+4. 等 GitHub 的 DNS 检查通过后,勾选 **Enforce HTTPS**。
+
 ## 六、出问题了?
 
 - **Studio 提示令牌失效**:令牌过期或被删了。在解锁页点 **Forgot password or token expired**,用新令牌重新设置。

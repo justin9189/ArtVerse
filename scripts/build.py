@@ -741,6 +741,9 @@ def main():
                "hasWorks": bool(works), "picks": [{"id": w["id"], "title": w["title"], "thumb": w["thumb"]} for w in picks]}
         (OUT / "404.html").write_text(inject(nf, '<script id="nf-config" type="application/json">{}</script>', cfg), encoding="utf-8")
     (OUT / ".nojekyll").write_text("")
+    cname = ROOT / "CNAME"
+    if cname.exists():   # your own domain: GitHub Pages needs this file in the published site
+        shutil.copy2(cname, OUT / "CNAME")
 
     studio = ROOT / "studio.html"
     if studio.exists():

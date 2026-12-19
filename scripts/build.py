@@ -113,40 +113,52 @@ def save_webp(im, size, dest, quality):
     return copy.size
 
 
-def dominant_color(im):
-    """A vivid, readable colour that stands for the picture, as '#rrggbb' (or None for grey art)."""
+def palette_of(im, n=3):
+    """Up to n vivid colours that stand for the picture, strongest first, as '#rrggbb'.
+    An empty list means the piece is graphite / black-and-white."""
     try:
         sm = im.convert("RGB")
-        sm.thumbnail((64, 64), Image.LANCZOS)
-        raw = sm.tobytes()
-        total = len(raw) // 3
-        bins = {}
-        for i in range(0, len(raw), 3):
-            r, g, b = raw[i], raw[i + 1], raw[i + 2]
-            hh, ss, vv = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
-            if vv < .14:
+        sm.thumbnail((220, 220), Image.BOX)
+        hsv = sm.convert("HSV").tobytes()
+        rgb = sm.tobytes()
+        total = len(hsv) // 3
+        bins = [0.0] * 36
+        acc = [[0.0, 0.0, 0.0, 0.0] for _ in range(36)]
+        coloured = 0
+        for i in range(0, len(hsv), 3):
+            h, s, v = hsv[i], hsv[i + 1], hsv[i + 2]
+            if s < 22 or v < 90:
                 continue
-            wgt = (ss ** 1.6) * (.25 + vv)
-            acc = bins.setdefault(int(hh * 18) % 18, [0.0, 0.0, 0.0, 0.0])
-            acc[0] += wgt
-            acc[1] += r * wgt
-            acc[2] += g * wgt
-            acc[3] += b * wgt
-        if not bins:
-            return None
-        best = max(bins.values(), key=lambda a: a[0])
-        if best[0] / max(total, 1) < .012:
-            return None
-        r, g, b = (best[k] / best[0] / 255 for k in (1, 2, 3))
-        hh, ss, vv = colorsys.rgb_to_hsv(r, g, b)
-        if ss < .12:
-            return None
-        ss = min(.78, max(.34, ss))
-        vv = min(.98, max(.84, vv))
-        r, g, b = colorsys.hsv_to_rgb(hh, ss, vv)
-        return "#%02x%02x%02x" % (round(r * 255), round(g * 255), round(b * 255))
+            coloured += 1
+            wgt = (s / 255) ** 1.3
+            k = h * 36 // 256
+            bins[k] += wgt
+            a = acc[k]
+            a[0] += wgt; a[1] += rgb[i] * wgt; a[2] += rgb[i + 1] * wgt; a[3] += rgb[i + 2] * wgt
+        if coloured / max(total, 1) < .012:
+            return []
+        smooth = [bins[k - 1] * .5 + bins[k] + bins[(k + 1) % 36] * .5 for k in range(36)]
+        out, used = [], []
+        top = max(smooth)
+        for k in sorted(range(36), key=lambda k: -smooth[k]):
+            if len(out) >= n or smooth[k] < top * .18:
+                break
+            if any(min(abs(k - u), 36 - abs(k - u)) < 4 for u in used):
+                continue
+            ws = [acc[(k + d) % 36] for d in (-1, 0, 1)]
+            w = sum(a[0] for a in ws)
+            if not w:
+                continue
+            r, g, b = (sum(a[j] for a in ws) / w / 255 for j in (1, 2, 3))
+            hh, ss, vv = colorsys.rgb_to_hsv(r, g, b)
+            ss = min(.78, max(.38, ss * 1.25))
+            vv = min(.98, max(.84, vv))
+            r, g, b = colorsys.hsv_to_rgb(hh, ss, vv)
+            out.append("#%02x%02x%02x" % (round(r * 255), round(g * 255), round(b * 255)))
+            used.append(k)
+        return out
     except Exception:
-        return None
+        return []
 
 
 def process(f, meta, series_id, medium):
@@ -182,14 +194,18 @@ def process(f, meta, series_id, medium):
             shutil.copy2(f, IMG / (wid + ".gif"))
             with Image.open(f) as im:
                 work["w"], work["h"] = im.size
-                work["color"] = dominant_color(im)
+                pal = palette_of(im)
+                work["color"] = pal[0] if pal else None
+                work["palette"] = pal
             work["src"] = f"img/{wid}.gif"
         else:
             with Image.open(f) as im:
                 im = ImageOps.exif_transpose(im)
                 alpha = im.mode in ("RGBA", "LA") or (im.mode == "P" and "transparency" in im.info)
                 im = im.convert("RGBA" if alpha else "RGB")
-                work["color"] = dominant_color(im)
+                pal = palette_of(im)
+                work["color"] = pal[0] if pal else None
+                work["palette"] = pal
                 work["w"], work["h"] = save_webp(im, FULL_SIZE, IMG / f"{wid}.webp", 88)
                 save_webp(im, THUMB_SIZE, IMG / f"{wid}-t.webp", 82)
             work["src"] = f"img/{wid}.webp"
